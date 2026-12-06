@@ -1,0 +1,24 @@
+@import 'vazirmatn/Vazirmatn-font-face.css';
+@import '@fontsource-variable/inter';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-ink-50 text-ink-800 dark:bg-ink-950 dark:text-ink-100 antialiased; font-feature-settings: 'ss01'; }
+  html[lang='en'] body { font-family: 'Inter Variable', Vazirmatn, system-ui, sans-serif; }
+  ::selection { @apply bg-brand-200 text-brand-900; }
+  *::-webkit-scrollbar { width: 8px; height: 8px; }
+  *::-webkit-scrollbar-thumb { @apply bg-ink-200 dark:bg-ink-700 rounded-full; }
+}
+
+@layer utilities {
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+  aside, header, nav, .no-print { display: none !important; }
+  .lg\:ps-72 { padding: 0 !important; }
+}

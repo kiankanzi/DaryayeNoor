@@ -1,0 +1,229 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Check, CalendarPlus, ChevronLeft, ChevronRight, Video, Building2, Sparkles, ImagePlus, CheckCircle2 } from 'lucide-react';
+import { useDB } from '../../data/store';
+import { freeSlots, requestAppointment } from '../../data/api';
+import { usePatientId, useSession, useT } from '../../lib/session';
+import { Avatar, Badge, Button, Card, Field, PageHeader, Textarea, cx } from '../../components/ui';
+import { addDays, fmtDate, fmtDayNum, fmtMoney, fmtNum, fmtTime, fmtWeekday, startOfDay } from '../../lib/format';
+import type { ApptMode, ServiceId } from '../../data/types';
+
+const SVC_ICON: Partial<Record<ServiceId, string>> = {
+  checkup: '🩺', emergency: '⚡', implant: '🔩', ortho: '😁', cosmetic: '✨', laminate: '💎', bleaching: '🤍', rootCanal: '🦷',
+  surgery: '🏥', gum: '🌸', pediatric: '🧸', filling: '🔧', crown: '👑', prosthesis: '🦴', scaling: '🪥',
+};
+
+export function Book() {
+  const pid = usePatientId();
+  const { user } = useSession();
+  const { t, L, lang } = useT();
+  const db = useDB((d) => d);
+  const [step, setStep] = useState(0);
+  const [service, setService] = useState<ServiceId | null>(null);
+  const [dentistId, setDentistId] = useState<string>('any');
+  const [day, setDay] = useState<Date>(() => startOfDay(new Date()));
+  const [slot, setSlot] = useState<{ at: Date; dentistId: string } | null>(null);
+  const [mode, setMode] = useState<ApptMode>('inPerson');
+  const [reason, setReason] = useState('');
+  const [pain, setPain] = useState(0);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const dentists = db.dentists.filter((d) => !service || d.services.includes(service));
+  const days = useMemo(() => Array.from({ length: 21 }, (_, i) => addDays(startOfDay(new Date()), i)), []);
+  const svc = db.settings.services.find((s) => s.id === service);
+
+  const slotsFor = (d: Date) => {
+    const ids = dentistId === 'any' ? dentists.map((x) => x.id) : [dentistId];
+    const map = new Map<number, string>();
+    for (const id of ids) for (const s of freeSlots(db, id, d)) if (!map.has(s.getTime())) map.set(s.getTime(), id);
+    return Array.from(map.entries()).sort((a, b) => a[0] - b[0]).map(([ts, id]) => ({ at: new Date(ts), dentistId: id }));
+  };
+  const slots = slotsFor(day);
+  const open = (d: Date) => db.settings.hours.some((h) => h.day === d.getDay());
+
+  const steps = [t('stepReason'), t('stepDentist'), t('stepTime'), t('stepDetails'), t('stepConfirm')];
+  const canNext = [!!service, true, !!slot, true, true][step];
+  const Prev = lang === 'fa' ? ChevronRight : ChevronLeft, Next = lang === 'fa' ? ChevronLeft : ChevronRight;
+
+  if (done) {
+    return (
+      <Card className="max-w-xl mx-auto p-8 text-center animate-fade-up">
+        <div className="mx-auto grid place-items-center h-16 w-16 rounded-3xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={34} /></div>
+        <h2 className="text-xl font-bold mt-4">{t('bookingSent')}</h2>
+        <p className="text-ink-500 mt-2 text-sm">{t('bookingSentSub')}</p>
+        <div className="mt-6 flex justify-center gap-2">
+          <Link to="/appointments"><Button>{t('nav_appointments')}</Button></Link>
+          <Button variant="secondary" onClick={() => { setDone(false); setStep(0); setSlot(null); setService(null); setReason(''); setPain(0); setPhoto(null); }}>{t('nav_book')}</Button>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div>
+      <PageHeader title={t('bookTitle')} icon={<CalendarPlus size={22} />} />
+      {/* Stepper */}
+      <ol className="flex items-center gap-2 mb-6 overflow-x-auto scrollbar-none">
+        {steps.map((s, i) => (
+          <li key={s} className="flex items-center gap-2 shrink-0">
+            <button disabled={i > step} onClick={() => setStep(i)} className={cx('flex items-center gap-2 h-9 ps-1.5 pe-3 rounded-full text-sm transition',
+              i === step ? 'bg-brand-600 text-white shadow-glow' : i < step ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200' : 'bg-ink-100 dark:bg-ink-800 text-ink-400')}>
+              <span className={cx('grid place-items-center h-6 w-6 rounded-full text-xs font-bold', i === step ? 'bg-white/20' : i < step ? 'bg-brand-600 text-white' : 'bg-white dark:bg-ink-700')}>
+                {i < step ? <Check size={13} /> : fmtNum(i + 1, lang)}
+              </span>{s}
+            </button>
+            {i < steps.length - 1 && <span className="w-6 h-px bg-ink-200 dark:bg-ink-700" />}
+          </li>
+        ))}
+      </ol>
+
+      <Card className="p-5 sm:p-6 animate-fade-up" key={step}>
+        {step === 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {db.settings.services.map((s) => (
+              <button key={s.id} onClick={() => { setService(s.id); setDentistId('any'); setSlot(null); setStep(1); }}
+                className={cx('p-4 rounded-3xl text-start ring-1 transition hover:-translate-y-0.5',
+                  service === s.id ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-100 dark:ring-ink-800 hover:ring-brand-300')}>
+                <span className="text-2xl">{SVC_ICON[s.id]}</span>
+                <span className="block font-medium text-sm mt-2">{L(s.name)}</span>
+                <span className="block text-[11px] text-ink-500 mt-0.5">{fmtNum(s.duration, lang)} {t('minutes')}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <DentistOption selected={dentistId === 'any'} onClick={() => { setDentistId('any'); setSlot(null); setStep(2); }}
+              icon={<span className="grid place-items-center h-12 w-12 rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-white"><Sparkles size={20} /></span>}
+              title={t('anyDentist')} sub="" />
+            {dentists.map((d) => {
+              const u = db.users.find((x) => x.id === d.id)!;
+              return (
+                <DentistOption key={d.id} selected={dentistId === d.id} onClick={() => { setDentistId(d.id); setSlot(null); setStep(2); }}
+                  icon={<Avatar name={u.name} hue={u.avatarHue} size={48} />} title={L(u.name)} sub={L(d.specialty)} />
+              );
+            })}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div>
+            <div className="flex gap-2 overflow-x-auto pb-3 scrollbar-none -mx-1 px-1">
+              {days.map((d) => {
+                const isOpen = open(d);
+                const sel = d.getTime() === day.getTime();
+                return (
+                  <button key={d.toISOString()} disabled={!isOpen} onClick={() => { setDay(d); setSlot(null); }}
+                    className={cx('shrink-0 w-16 py-2.5 rounded-2xl text-center transition ring-1',
+                      sel ? 'bg-brand-600 text-white ring-brand-600 shadow-glow' : isOpen ? 'ring-ink-100 dark:ring-ink-800 hover:ring-brand-300' : 'opacity-40 ring-transparent')}>
+                    <span className="block text-[11px]">{fmtWeekday(d, lang)}</span>
+                    <span className="block text-lg font-bold">{fmtDayNum(d, lang)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-sm font-medium mt-3 mb-3">{fmtDate(day.toISOString(), lang, 'long')}</p>
+            {!open(day) ? <p className="text-sm text-ink-500">{t('closedDay')}</p> : slots.length === 0 ? <p className="text-sm text-ink-500">{t('noSlots')}</p> : (
+              <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-8 gap-2">
+                {slots.map((s) => {
+                  const sel = slot?.at.getTime() === s.at.getTime();
+                  return (
+                    <button key={s.at.getTime()} onClick={() => setSlot(s)}
+                      className={cx('h-11 rounded-xl text-sm font-medium tabular-nums ring-1 transition', sel ? 'bg-brand-600 text-white ring-brand-600' : 'ring-ink-200 dark:ring-ink-700 hover:ring-brand-400 hover:text-brand-700')}>
+                      {fmtTime(s.at.toISOString(), lang)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {slot && dentistId === 'any' && (
+              <p className="text-xs text-ink-500 mt-3">{t('dentist')}: <b>{L(db.users.find((u) => u.id === slot.dentistId)?.name)}</b></p>
+            )}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <Field label={t('visitType')}>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['inPerson', 'video'] as ApptMode[]).map((m) => (
+                    <button key={m} onClick={() => setMode(m)} className={cx('p-4 rounded-2xl ring-1 text-start transition', mode === m ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-200 dark:ring-ink-700')}>
+                      {m === 'video' ? <Video size={20} className="text-brand-600" /> : <Building2 size={20} className="text-brand-600" />}
+                      <span className="block font-medium text-sm mt-2">{t(m)}</span>
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              {mode === 'video' && <p className="text-xs text-ink-500 bg-brand-50/60 dark:bg-ink-800 rounded-xl p-3">{t('videoNote')}</p>}
+              <Field label={<>{t('describe')} <span className="text-ink-400">({t('optional')})</span></>}>
+                <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
+              </Field>
+            </div>
+            <div className="space-y-4">
+              <Field label={<>{t('painLevel')}: <b className="text-brand-700">{fmtNum(pain, lang)}/{fmtNum(10, lang)}</b></>}>
+                <input type="range" min={0} max={10} value={pain} onChange={(e) => setPain(+e.target.value)} className="w-full accent-brand-600" />
+                <div className="flex justify-between text-lg mt-1" dir="ltr"><span>😊</span><span>😐</span><span>😣</span><span>😫</span></div>
+              </Field>
+              <Field label={<>{t('attachPhoto')} <span className="text-ink-400">({t('optional')})</span></>}>
+                <label className="flex items-center gap-3 p-4 rounded-2xl ring-1 ring-dashed ring-ink-300 dark:ring-ink-600 cursor-pointer hover:bg-ink-50 dark:hover:bg-ink-800">
+                  {photo ? <img src={photo} className="h-14 w-14 rounded-xl object-cover" alt="" /> : <ImagePlus className="text-brand-500" />}
+                  <span className="text-sm text-ink-500">{t('uploadHint')}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                    const f = e.target.files?.[0]; if (!f) return;
+                    const r = new FileReader(); r.onload = () => setPhoto(String(r.result)); r.readAsDataURL(f);
+                  }} />
+                </label>
+              </Field>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && slot && svc && (
+          <div className="max-w-lg space-y-3">
+            <Summary label={t('stepReason')} value={<>{SVC_ICON[svc.id]} {L(svc.name)}</>} />
+            <Summary label={t('dentist')} value={L(db.users.find((u) => u.id === slot.dentistId)?.name)} />
+            <Summary label={t('date')} value={fmtDate(slot.at.toISOString(), lang, 'long')} />
+            <Summary label={t('time')} value={fmtTime(slot.at.toISOString(), lang)} />
+            <Summary label={t('visitType')} value={<Badge tone="brand">{t(mode)}</Badge>} />
+            {pain > 0 && <Summary label={t('painLevel')} value={`${fmtNum(pain, lang)}/${fmtNum(10, lang)}`} />}
+            <Summary label={t('consultFee')} value={<>{fmtMoney(svc.price, lang)} <span className="text-xs text-ink-400">{t('priceSample')}</span></>} />
+            <p className="text-xs text-ink-500 pt-2">{t('cancelWindow', { h: fmtNum(db.settings.cancelWindowHours, lang) })}</p>
+          </div>
+        )}
+      </Card>
+
+      <div className="flex justify-between mt-5">
+        <Button variant="secondary" disabled={step === 0} onClick={() => setStep(step - 1)} icon={<Prev size={16} />}>{t('back')}</Button>
+        {step < 4 ? (
+          <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t('next')}<Next size={16} /></Button>
+        ) : (
+          <Button onClick={() => {
+            requestAppointment({ patientId: pid, dentistId: slot!.dentistId, service: service!, start: slot!.at.toISOString(), mode, reason: [reason, photo ? '📎' : ''].filter(Boolean).join(' '), painLevel: pain || undefined, byUserId: user!.id });
+            setDone(true);
+          }} icon={<Check size={16} />}>{t('confirm')}</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DentistOption({ selected, onClick, icon, title, sub }: { selected: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string }) {
+  return (
+    <button onClick={onClick} className={cx('flex items-center gap-3 p-4 rounded-3xl ring-1 text-start transition hover:-translate-y-0.5',
+      selected ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-100 dark:ring-ink-800 hover:ring-brand-300')}>
+      {icon}
+      <span className="min-w-0"><span className="block font-semibold text-sm">{title}</span><span className="block text-xs text-ink-500 line-clamp-2">{sub}</span></span>
+    </button>
+  );
+}
+
+function Summary({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2.5 border-b border-ink-100 dark:border-ink-800">
+      <span className="text-sm text-ink-500">{label}</span><span className="text-sm font-medium text-end">{value}</span>
+    </div>
+  );
+}

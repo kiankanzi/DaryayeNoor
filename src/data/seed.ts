@@ -1,0 +1,366 @@
+import type {
+  Appointment, ChatMessage, ChatThread, DB, Dentist, DocItem, Installment, Notification, Patient,
+  Procedure, Settings, Surface, ToothRecord, Transaction, TreatmentPlan, User, AIExchange, FormSubmission,
+  ActivityEntry, ServiceId,
+} from './types';
+import { seedKB } from './kb';
+
+export const DB_VERSION = 5;
+
+// All dates are relative to the moment the demo data is created, so the demo always looks current.
+function at(days: number, h = 10, m = 0): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  d.setHours(h, m, 0, 0);
+  // Fridays are closed: move to Saturday
+  if (d.getDay() === 5 && days > 0) d.setDate(d.getDate() + 1);
+  if (d.getDay() === 5 && days <= 0) d.setDate(d.getDate() - 1);
+  // Thursdays close at 15:00
+  if (d.getDay() === 4 && h >= 15) d.setHours(h - 5);
+  return d.toISOString();
+}
+function hoursAgo(h: number) { return new Date(Date.now() - h * 3600_000).toISOString(); }
+
+const u = (id: string, role: User['role'], fa: string, en: string, phone: string, hue: number, email?: string): User => ({
+  id, role, name: { fa, en }, phone, email, active: true, avatarHue: hue, createdAt: at(-400),
+});
+
+export function buildSeed(): DB {
+  const users: User[] = [
+    // Dentists (names and specialties from the clinic website)
+    u('d-azadbakht', 'dentist', 'دکتر مجتبی آزادبخت', 'Dr. Mojtaba Azadbakht', '0912 000 1101', 265),
+    u('d-mohammadi', 'dentist', 'دکتر محمد محمدی', 'Dr. Mohammad Mohammadi', '0912 000 1102', 285),
+    u('d-ghobadi', 'dentist', 'دکتر گلاره قبادی', 'Dr. Gelareh Ghobadi', '0912 000 1103', 305),
+    u('d-rezvan', 'dentist', 'دکتر مهرنوش رضوان', 'Dr. Mehrnoosh Rezvan', '0912 000 1104', 245),
+    u('d-rezaei', 'dentist', 'دکتر رُزا رضایی', 'Dr. Roza Rezaei', '0912 000 1105', 325),
+    u('d-shokravi', 'dentist', 'دکتر علیرضا شکروی', 'Dr. Alireza Shokravi', '0912 000 1106', 225),
+    // Staff (fictional)
+    u('r-karimi', 'receptionist', 'سارا کریمی', 'Sara Karimi', '0912 000 2201', 200),
+    u('r-nouri', 'receptionist', 'الهام نوری', 'Elham Nouri', '0912 000 2202', 180),
+    u('a-tavakoli', 'admin', 'مریم توکلی', 'Maryam Tavakoli', '0912 000 3301', 275, 'admin@example.com'),
+    // Patients (fictional)
+    u('p-niloufar', 'patient', 'نیلوفر صادقی', 'Niloufar Sadeghi', '0912 345 6789', 290, 'niloufar@example.com'),
+    u('p-arash', 'patient', 'آرش کاظمی', 'Arash Kazemi', '0935 222 4411', 210, 'arash@example.com'),
+    u('p-sina', 'patient', 'سینا کاظمی', 'Sina Kazemi', '0935 222 4411', 160),
+    u('p-mina', 'patient', 'مینا رستمی', 'Mina Rostami', '0919 880 1020', 330),
+    u('p-reza', 'patient', 'رضا جعفرزاده', 'Reza Jafarzadeh', '0912 771 3030', 190),
+    u('p-sahar', 'patient', 'سحر موسوی', 'Sahar Mousavi', '0901 456 7788', 310),
+    u('p-kaveh', 'patient', 'کاوه شریفی', 'Kaveh Sharifi', '0912 655 9090', 230),
+    u('p-leila', 'patient', 'لیلا امینی', 'Leila Amini', '0936 120 4545', 280),
+    u('p-omid', 'patient', 'امید حسینی', 'Omid Hosseini', '0917 300 6060', 200),
+    u('p-parisa', 'patient', 'پریسا یزدانی', 'Parisa Yazdani', '0912 909 1212', 340),
+    u('p-babak', 'patient', 'بابک نادری', 'Babak Naderi', '0939 404 5656', 215),
+    u('p-shirin', 'patient', 'شیرین فرهادی', 'Shirin Farhadi', '0912 818 7878', 300),
+  ];
+
+  const satToWed = [6, 0, 1, 2, 3];
+  const dentists: Dentist[] = [
+    { id: 'd-azadbakht', specialty: { fa: 'متخصص جراحی دهان، فک و صورت و ایمپلنت', en: 'Oral & maxillofacial surgeon, implants' }, bio: { fa: 'جراحی‌های دندان عقل، ایمپلنت، پیوند استخوان و سینوس لیفت.', en: 'Wisdom teeth, implants, bone grafts and sinus lifts.' }, workDays: [6, 1, 3], services: ['implant', 'surgery', 'checkup', 'emergency'] },
+    { id: 'd-mohammadi', specialty: { fa: 'متخصص پروتزهای دندانی', en: 'Prosthodontist' }, bio: { fa: 'روکش، بریج، لمینت و پروتزهای متکی بر ایمپلنت.', en: 'Crowns, bridges, laminates and implant-supported prostheses.' }, workDays: [0, 2, 4], services: ['crown', 'prosthesis', 'laminate', 'cosmetic', 'checkup'] },
+    { id: 'd-ghobadi', specialty: { fa: 'متخصص درمان ریشه (اندودانتیست)', en: 'Endodontist (root canal)' }, bio: { fa: 'درمان ریشه با اپکس لوکیتور، فایل روتاری و لیزر.', en: 'Root canals with apex locator, rotary files and laser.' }, workDays: satToWed, services: ['rootCanal', 'emergency', 'checkup'] },
+    { id: 'd-rezvan', specialty: { fa: 'متخصص جراحی لثه (پریودانتیست)', en: 'Periodontist (gum surgery)' }, bio: { fa: 'جراحی لثه، پیوند لثه و درمان‌های پریودنتال.', en: 'Gum surgery, gum grafts and periodontal care.' }, workDays: [6, 0, 2], services: ['gum', 'scaling', 'checkup'] },
+    { id: 'd-rezaei', specialty: { fa: 'دندانپزشک عمومی، ارتودنسی', en: 'General dentist, orthodontics' }, bio: { fa: 'ترمیم، زیبایی و ارتودنسی ثابت.', en: 'Fillings, cosmetic work and fixed orthodontics.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'ortho', 'bleaching', 'cosmetic', 'pediatric', 'scaling'] },
+    { id: 'd-shokravi', specialty: { fa: 'دندانپزشک عمومی', en: 'General dentist' }, bio: { fa: 'بیش از ۱۷ سال سابقه؛ فارغ‌التحصیل ۱۳۸۲ تهران.', en: '17+ years of experience; graduated in Tehran, 2003.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'scaling', 'pediatric', 'emergency', 'bleaching'] },
+  ];
+
+  const P = (id: string, birth: string, gender: 'f' | 'm', dentist: string, extra: Partial<Patient> = {}): Patient => ({
+    id, birthDate: birth, gender, nationalId: '00' + Math.abs(hash(id)).toString().padEnd(8, '7').slice(0, 8),
+    address: { fa: 'تهران', en: 'Tehran' }, emergencyContact: { name: '—', phone: '—' },
+    insurance: { primary: 'تأمین اجتماعی' }, allergies: [], medications: [], conditions: [],
+    primaryDentistId: dentist, dentition: 'adult', notify: { sms: true, email: false, push: true }, ...extra,
+  });
+  const patients: Patient[] = [
+    P('p-niloufar', '1992-04-18', 'f', 'd-mohammadi', {
+      address: { fa: 'تهران، سعادت‌آباد، خیابان سرو غربی، پلاک ۱۲', en: '12 Sarv-e Gharbi St., Saadat Abad, Tehran' },
+      emergencyContact: { name: 'Kian Sadeghi', phone: '0912 111 2233' },
+      insurance: { primary: 'تأمین اجتماعی', supplementary: 'بیمه دی', number: 'DI-4471-2290' },
+      allergies: [{ fa: 'پنی‌سیلین', en: 'Penicillin' }],
+      medications: [{ fa: 'لووتیروکسین ۵۰ میکروگرم', en: 'Levothyroxine 50 mcg' }],
+      conditions: [{ fa: 'کم‌کاری تیروئید', en: 'Hypothyroidism' }],
+      notify: { sms: true, email: true, push: true },
+    }),
+    P('p-arash', '1985-11-02', 'm', 'd-ghobadi', {
+      address: { fa: 'تهران، ونک، خیابان ملاصدرا', en: 'Mollasadra St., Vanak, Tehran' },
+      emergencyContact: { name: 'Shiva Kazemi', phone: '0935 222 4412' },
+      insurance: { primary: 'خدمات درمانی', supplementary: 'بیمه آسیا' },
+      guardianOf: ['p-sina'],
+    }),
+    P('p-sina', '2019-06-21', 'm', 'd-rezaei', { dentition: 'primary', emergencyContact: { name: 'Arash Kazemi', phone: '0935 222 4411' } }),
+    P('p-mina', '1990-01-15', 'f', 'd-rezaei'), P('p-reza', '1978-08-09', 'm', 'd-azadbakht'),
+    P('p-sahar', '1996-03-30', 'f', 'd-mohammadi'), P('p-kaveh', '1988-12-12', 'm', 'd-shokravi'),
+    P('p-leila', '1975-05-05', 'f', 'd-rezvan'), P('p-omid', '2001-09-17', 'm', 'd-rezaei'),
+    P('p-parisa', '1994-07-07', 'f', 'd-ghobadi'), P('p-babak', '1969-02-20', 'm', 'd-azadbakht'),
+    P('p-shirin', '1999-10-10', 'f', 'd-shokravi'),
+  ];
+
+  // ---------------- Tooth records ----------------
+  let rid = 0;
+  const R = (patientId: string, tooth: number, procedure: Procedure, daysAgo: number, dentistId: string, opts: Partial<ToothRecord> = {}): ToothRecord => ({
+    id: `tr-${++rid}`, patientId, tooth, procedure, date: at(-daysAgo, 11), dentistId, status: 'done', ...opts,
+  });
+  const S = (...s: Surface[]) => s;
+  const toothRecords: ToothRecord[] = [
+    // Niloufar: showcase patient
+    R('p-niloufar', 38, 'extraction', 1150, 'd-azadbakht', { cost: 2_800_000, notes: { fa: 'کشیدن دندان عقل نهفته با جراحی.', en: 'Surgical removal of impacted wisdom tooth.' } }),
+    R('p-niloufar', 48, 'extraction', 1150, 'd-azadbakht', { cost: 2_800_000, notes: { fa: 'کشیدن دندان عقل نهفته با جراحی.', en: 'Surgical removal of impacted wisdom tooth.' } }),
+    R('p-niloufar', 16, 'filling', 820, 'd-rezaei', { surfaces: S('M', 'O'), cost: 1_900_000, material: { fa: 'کامپوزیت', en: 'Composite' } }),
+    R('p-niloufar', 26, 'filling', 820, 'd-rezaei', { surfaces: S('O'), cost: 1_500_000, material: { fa: 'کامپوزیت', en: 'Composite' } }),
+    R('p-niloufar', 14, 'filling', 610, 'd-shokravi', { surfaces: S('D', 'O'), cost: 1_700_000, material: { fa: 'کامپوزیت', en: 'Composite' } }),
+    R('p-niloufar', 36, 'rootCanal', 540, 'd-ghobadi', { cost: 6_500_000, notes: { fa: 'درمان ریشه سه کاناله با فایل روتاری و ضدعفونی لیزر.', en: 'Three-canal root canal with rotary files and laser disinfection.' }, documentIds: ['doc-pa-36'] }),
+    R('p-niloufar', 36, 'crown', 500, 'd-mohammadi', { cost: 9_500_000, material: { fa: 'روکش زیرکونیا', en: 'Zirconia crown' } }),
+    R('p-niloufar', 11, 'veneer', 380, 'd-mohammadi', { cost: 12_000_000, material: { fa: 'لمینت سرامیکی', en: 'Ceramic laminate' } }),
+    R('p-niloufar', 21, 'veneer', 380, 'd-mohammadi', { cost: 12_000_000, material: { fa: 'لمینت سرامیکی', en: 'Ceramic laminate' } }),
+    R('p-niloufar', 46, 'extraction', 240, 'd-azadbakht', { cost: 2_200_000, notes: { fa: 'دندان با شکستگی عمودی ریشه؛ قابل حفظ نبود.', en: 'Vertical root fracture; tooth could not be saved.' }, documentIds: ['doc-pa-46'] }),
+    R('p-niloufar', 46, 'boneGraft', 238, 'd-azadbakht', { cost: 7_000_000 }),
+    R('p-niloufar', 46, 'implant', 70, 'd-azadbakht', { cost: 28_000_000, material: { fa: 'فیکسچر ۴٫۵×۱۰ میلی‌متر', en: '4.5×10 mm fixture' }, notes: { fa: 'کاشت ایمپلنت؛ ثبات اولیه مطلوب.', en: 'Implant placed; good primary stability.' } }),
+    R('p-niloufar', 37, 'watch', 70, 'd-azadbakht', { notes: { fa: 'شروع پوسیدگی سطح دیستال؛ در معاینه بعدی بررسی شود.', en: 'Early decay on the distal surface; recheck next visit.' }, surfaces: S('D') }),
+    R('p-niloufar', 46, 'crown', -5, 'd-mohammadi', { status: 'planned', cost: 14_000_000, material: { fa: 'روکش زیرکونیا روی ایمپلنت', en: 'Zirconia crown on implant' } }),
+    R('p-niloufar', 0, 'scaling', 70, 'd-rezvan', { cost: 1_800_000 }),
+    // Arash
+    R('p-arash', 18, 'extraction', 2000, 'd-shokravi', { cost: 1_200_000 }),
+    R('p-arash', 28, 'extraction', 2000, 'd-shokravi', { cost: 1_200_000 }),
+    R('p-arash', 17, 'crown', 1500, 'd-mohammadi', { cost: 7_500_000, material: { fa: 'متال سرامیک', en: 'Porcelain-fused-to-metal' } }),
+    R('p-arash', 15, 'rootCanal', 900, 'd-ghobadi', { cost: 5_000_000 }),
+    R('p-arash', 15, 'crown', 860, 'd-mohammadi', { cost: 9_000_000, material: { fa: 'زیرکونیا', en: 'Zirconia' } }),
+    R('p-arash', 24, 'filling', 400, 'd-shokravi', { surfaces: S('M', 'O', 'D'), cost: 2_300_000 }),
+    R('p-arash', 34, 'filling', 300, 'd-shokravi', { surfaces: S('B'), cost: 1_400_000 }),
+    R('p-arash', 47, 'filling', 120, 'd-rezaei', { surfaces: S('O'), cost: 1_500_000 }),
+    R('p-arash', 31, 'watch', 120, 'd-rezaei', { notes: { fa: 'تحلیل لثه خفیف.', en: 'Mild gum recession.' } }),
+    R('p-arash', 25, 'rootCanal', -12, 'd-ghobadi', { status: 'planned', cost: 6_000_000 }),
+    // Sina (primary teeth)
+    R('p-sina', 54, 'filling', 200, 'd-rezaei', { surfaces: S('O'), cost: 1_200_000 }),
+    R('p-sina', 85, 'sealant', 200, 'd-rezaei', { cost: 600_000 }),
+    R('p-sina', 75, 'sealant', 200, 'd-rezaei', { cost: 600_000 }),
+    R('p-sina', 74, 'pulpotomy', 90, 'd-rezaei', { cost: 2_000_000, notes: { fa: 'پالپوتومی دندان شیری.', en: 'Pulpotomy on baby molar.' } }),
+    R('p-sina', 74, 'crown', 90, 'd-rezaei', { cost: 2_500_000, material: { fa: 'روکش استیل', en: 'Stainless steel crown' } }),
+    R('p-sina', 84, 'filling', 40, 'd-rezaei', { surfaces: S('O', 'D'), cost: 1_300_000 }),
+    R('p-sina', 64, 'watch', 40, 'd-rezaei'),
+    // Others: light history
+    R('p-mina', 26, 'filling', 100, 'd-rezaei', { surfaces: S('O') }), R('p-reza', 36, 'implant', 180, 'd-azadbakht'),
+    R('p-reza', 46, 'extraction', 300, 'd-azadbakht'), R('p-sahar', 12, 'veneer', 60, 'd-mohammadi'), R('p-sahar', 22, 'veneer', 60, 'd-mohammadi'),
+    R('p-kaveh', 47, 'rootCanal', 150, 'd-ghobadi'), R('p-leila', 16, 'crown', 500, 'd-mohammadi'), R('p-parisa', 27, 'rootCanal', 30, 'd-ghobadi'),
+    R('p-babak', 35, 'extraction', 700, 'd-azadbakht'), R('p-babak', 36, 'bridge', 650, 'd-mohammadi'),
+  ];
+
+  // ---------------- Appointments ----------------
+  let aid = 0;
+  const A = (patientId: string, dentistId: string, service: ServiceId, start: string, status: Appointment['status'], opts: Partial<Appointment> = {}): Appointment => ({
+    id: `ap-${++aid}`, patientId, dentistId, service, start, duration: 30, mode: 'inPerson', status, createdAt: hoursAgo(72), ...opts,
+  });
+  const appointments: Appointment[] = [
+    // Niloufar
+    A('p-niloufar', 'd-rezvan', 'gum', at(2, 18, 0), 'confirmed', { mode: 'video', reason: 'خونریزی لثه هنگام مسواک — پیگیری', notes: { fa: 'پیگیری ویدیویی پس از جرمگیری.', en: 'Video follow-up after scaling.' } }),
+    A('p-niloufar', 'd-mohammadi', 'crown', at(5, 10, 30), 'confirmed', { duration: 60, notes: { fa: 'قالب‌گیری دیجیتال و نصب روکش ایمپلنت ۴۶.', en: 'Digital impression and crown fitting on implant 46.' } }),
+    A('p-niloufar', 'd-rezaei', 'bleaching', at(12, 16, 0), 'requested', { reason: 'مشاوره بلیچینگ قبل از مراسم عروسی', createdAt: hoursAgo(5) }),
+    A('p-niloufar', 'd-azadbakht', 'implant', at(-70, 11, 0), 'completed', { duration: 90, rating: { stars: 5, comment: 'خیلی آرام و بدون درد بود.', at: at(-69) } }),
+    A('p-niloufar', 'd-rezvan', 'scaling', at(-70, 15, 0), 'completed', { rating: { stars: 4, at: at(-69) } }),
+    A('p-niloufar', 'd-azadbakht', 'checkup', at(-14, 12, 0), 'completed', { notes: { fa: 'کنترل ایمپلنت؛ ترمیم بافت خوب است.', en: 'Implant check; healing well.' } }),
+    // Arash & Sina
+    A('p-arash', 'd-ghobadi', 'rootCanal', at(1, 17, 0), 'confirmed', { duration: 60 }),
+    A('p-arash', 'd-shokravi', 'scaling', at(9, 9, 30), 'requested', { createdAt: hoursAgo(2) }),
+    A('p-sina', 'd-rezaei', 'pediatric', at(3, 16, 30), 'confirmed'),
+    A('p-arash', 'd-ghobadi', 'checkup', at(-30, 10, 0), 'completed'),
+    A('p-sina', 'd-rezaei', 'pediatric', at(-40, 16, 0), 'completed', { rating: { stars: 5, comment: 'سینا اصلاً نترسید!', at: at(-39) } }),
+    // Others
+    A('p-mina', 'd-rezaei', 'checkup', at(0, 11, 0), 'confirmed'),
+    A('p-reza', 'd-azadbakht', 'implant', at(0, 12, 30), 'confirmed', { duration: 60 }),
+    A('p-sahar', 'd-mohammadi', 'laminate', at(0, 15, 0), 'confirmed', { duration: 60 }),
+    A('p-kaveh', 'd-shokravi', 'emergency', at(1, 9, 0), 'requested', { reason: 'دندان‌درد شدید از دیشب', painLevel: 8, createdAt: hoursAgo(1) }),
+    A('p-leila', 'd-rezvan', 'gum', at(2, 10, 0), 'confirmed', { duration: 60 }),
+    A('p-omid', 'd-rezaei', 'ortho', at(4, 17, 30), 'confirmed', { mode: 'video' }),
+    A('p-parisa', 'd-ghobadi', 'rootCanal', at(6, 11, 0), 'confirmed', { duration: 60 }),
+    A('p-babak', 'd-mohammadi', 'prosthesis', at(7, 13, 0), 'requested', { createdAt: hoursAgo(20) }),
+    A('p-shirin', 'd-shokravi', 'filling', at(8, 18, 0), 'confirmed'),
+    A('p-mina', 'd-rezaei', 'filling', at(-100, 11, 0), 'completed', { rating: { stars: 4, at: at(-99) } }),
+    A('p-reza', 'd-azadbakht', 'implant', at(-180, 11, 0), 'completed', { rating: { stars: 5, at: at(-179) } }),
+    A('p-sahar', 'd-mohammadi', 'laminate', at(-60, 11, 0), 'completed', { rating: { stars: 5, comment: 'نتیجه فوق‌العاده زیبا بود', at: at(-59) } }),
+    A('p-kaveh', 'd-ghobadi', 'rootCanal', at(-150, 11, 0), 'completed', { rating: { stars: 3, comment: 'زمان انتظار طولانی بود.', at: at(-149) } }),
+    A('p-parisa', 'd-ghobadi', 'rootCanal', at(-30, 14, 0), 'completed'),
+    A('p-leila', 'd-rezvan', 'gum', at(-21, 10, 0), 'noShow'),
+    A('p-omid', 'd-rezaei', 'ortho', at(-28, 17, 0), 'completed', { rating: { stars: 4, at: at(-27) } }),
+    A('p-shirin', 'd-shokravi', 'checkup', at(-7, 18, 0), 'completed'),
+    A('p-babak', 'd-azadbakht', 'checkup', at(-3, 12, 0), 'cancelled'),
+  ];
+
+  // ---------------- Documents ----------------
+  const documents: DocItem[] = [
+    { id: 'doc-pano-1', patientId: 'p-niloufar', kind: 'xray-pano', title: { fa: 'رادیوگرافی پانورامیک', en: 'Panoramic X-ray' }, date: at(-245), dentistId: 'd-azadbakht' },
+    { id: 'doc-pano-2', patientId: 'p-niloufar', kind: 'xray-pano', title: { fa: 'رادیوگرافی پانورامیک پس از ایمپلنت', en: 'Panoramic X-ray after implant' }, date: at(-14), dentistId: 'd-azadbakht' },
+    { id: 'doc-pa-36', patientId: 'p-niloufar', kind: 'xray-pa', title: { fa: 'رادیوگرافی پری‌اپیکال دندان ۳۶', en: 'Periapical X-ray, tooth 36' }, date: at(-540), teeth: [36], dentistId: 'd-ghobadi' },
+    { id: 'doc-pa-46', patientId: 'p-niloufar', kind: 'xray-pa', title: { fa: 'رادیوگرافی پری‌اپیکال دندان ۴۶', en: 'Periapical X-ray, tooth 46' }, date: at(-70), teeth: [46], dentistId: 'd-azadbakht' },
+    { id: 'doc-bw-1', patientId: 'p-niloufar', kind: 'xray-bw', title: { fa: 'بایت‌وینگ سمت چپ', en: 'Left bitewing' }, date: at(-70), teeth: [24, 25, 26, 27, 34, 35, 36, 37], dentistId: 'd-azadbakht' },
+    { id: 'doc-rx-1', patientId: 'p-niloufar', kind: 'prescription', title: { fa: 'نسخه پس از جراحی ایمپلنت', en: 'Prescription after implant surgery' }, date: at(-70), dentistId: 'd-azadbakht',
+      body: { fa: 'کلیندامایسین ۳۰۰ میلی‌گرم — هر ۸ ساعت یک عدد به مدت ۷ روز (به علت حساسیت به پنی‌سیلین)\nایبوپروفن ۴۰۰ میلی‌گرم — در صورت درد، حداکثر هر ۸ ساعت\nدهانشویه کلرهگزیدین ۰٫۲٪ — روزی دو بار از روز دوم به مدت ۱۰ روز', en: 'Clindamycin 300 mg — one every 8 hours for 7 days (penicillin allergy)\nIbuprofen 400 mg — as needed for pain, at most every 8 hours\nChlorhexidine 0.2% mouthwash — twice daily from day 2 for 10 days' } },
+    { id: 'doc-consent-1', patientId: 'p-niloufar', kind: 'consent', title: { fa: 'رضایت‌نامه جراحی ایمپلنت', en: 'Implant surgery consent' }, date: at(-72), dentistId: 'd-azadbakht',
+      body: { fa: 'اینجانب با آگاهی از روند درمان، خطرات احتمالی (تورم، درد، عفونت، عدم جوش خوردن ایمپلنت) و گزینه‌های جایگزین، رضایت خود را برای جراحی ایمپلنت دندان ۴۶ اعلام می‌کنم.', en: 'Having been informed of the procedure, possible risks (swelling, pain, infection, implant failure) and alternatives, I consent to implant surgery on tooth 46.' } },
+    { id: 'doc-lab-1', patientId: 'p-niloufar', kind: 'lab', title: { fa: 'گزارش لابراتوار — روکش زیرکونیا ۳۶', en: 'Lab report — zirconia crown 36' }, date: at(-505), dentistId: 'd-mohammadi',
+      body: { fa: 'متریال: زیرکونیا مونولیتیک\nرنگ: A2\nروش ساخت: CAD/CAM با اسکن داخل دهانی', en: 'Material: monolithic zirconia\nShade: A2\nMethod: CAD/CAM from intraoral scan' } },
+    { id: 'doc-pano-arash', patientId: 'p-arash', kind: 'xray-pano', title: { fa: 'رادیوگرافی پانورامیک', en: 'Panoramic X-ray' }, date: at(-30), dentistId: 'd-ghobadi' },
+    { id: 'doc-pa-sina', patientId: 'p-sina', kind: 'xray-bw', title: { fa: 'بایت‌وینگ', en: 'Bitewing' }, date: at(-90), teeth: [74, 75, 84, 85], dentistId: 'd-rezaei' },
+  ];
+
+  // ---------------- Plans & money ----------------
+  const plans: TreatmentPlan[] = [
+    {
+      id: 'plan-1', patientId: 'p-niloufar', dentistId: 'd-azadbakht', createdAt: at(-250), status: 'inProgress', acceptedAt: at(-248), insuranceCover: 8_000_000,
+      title: { fa: 'جایگزینی دندان ۴۶ با ایمپلنت', en: 'Replace tooth 46 with an implant' },
+      items: [
+        { id: 'pi-1', tooth: 46, procedure: 'extraction', label: { fa: 'کشیدن دندان ۴۶', en: 'Extract tooth 46' }, cost: 2_200_000, phase: 1, done: true },
+        { id: 'pi-2', tooth: 46, procedure: 'boneGraft', label: { fa: 'پیوند استخوان', en: 'Bone graft' }, cost: 7_000_000, phase: 1, done: true },
+        { id: 'pi-3', tooth: 46, procedure: 'implant', label: { fa: 'کاشت فیکسچر ایمپلنت', en: 'Place implant fixture' }, cost: 28_000_000, phase: 2, done: true },
+        { id: 'pi-4', tooth: 46, procedure: 'crown', label: { fa: 'روکش زیرکونیا روی ایمپلنت', en: 'Zirconia crown on implant' }, cost: 14_000_000, phase: 3, done: false },
+      ],
+    },
+    {
+      id: 'plan-2', patientId: 'p-niloufar', dentistId: 'd-rezaei', createdAt: hoursAgo(30), status: 'proposed',
+      title: { fa: 'بلیچینگ و ترمیم پیشگیرانه ۳۷', en: 'Whitening and preventive filling on 37' },
+      items: [
+        { id: 'pi-5', procedure: 'whitening', label: { fa: 'بلیچینگ مطب (۲ جلسه)', en: 'In-office whitening (2 sessions)' }, cost: 8_500_000, phase: 1, done: false },
+        { id: 'pi-6', tooth: 37, procedure: 'filling', label: { fa: 'ترمیم کامپوزیت سطح دیستال ۳۷', en: 'Composite filling, 37 distal' }, cost: 1_900_000, phase: 1, done: false },
+      ],
+    },
+    {
+      id: 'plan-3', patientId: 'p-arash', dentistId: 'd-ghobadi', createdAt: at(-30), status: 'accepted', acceptedAt: at(-29),
+      title: { fa: 'درمان ریشه و روکش ۲۵', en: 'Root canal and crown on 25' },
+      items: [
+        { id: 'pi-7', tooth: 25, procedure: 'rootCanal', label: { fa: 'درمان ریشه ۲۵', en: 'Root canal 25' }, cost: 6_000_000, phase: 1, done: false },
+        { id: 'pi-8', tooth: 25, procedure: 'crown', label: { fa: 'روکش زیرکونیا ۲۵', en: 'Zirconia crown 25' }, cost: 9_500_000, phase: 2, done: false },
+      ],
+    },
+  ];
+
+  let tid = 0;
+  const T = (patientId: string, daysAgo: number, fa: string, en: string, amount: number, method: Transaction['method'], extra: Partial<Transaction> = {}): Transaction => ({
+    id: `tx-${++tid}`, patientId, date: at(-daysAgo, 13), description: { fa, en }, amount, method, status: 'paid', ...extra,
+  });
+  const transactions: Transaction[] = [
+    T('p-niloufar', 820, 'ترمیم دندان‌های ۱۶ و ۲۶', 'Fillings on 16 and 26', 3_400_000, 'card'),
+    T('p-niloufar', 540, 'درمان ریشه ۳۶', 'Root canal 36', 6_500_000, 'card'),
+    T('p-niloufar', 500, 'روکش زیرکونیا ۳۶', 'Zirconia crown 36', 9_500_000, 'online'),
+    T('p-niloufar', 380, 'لمینت ۱۱ و ۲۱', 'Laminates 11 and 21', 24_000_000, 'card'),
+    T('p-niloufar', 240, 'کشیدن ۴۶ و پیوند استخوان', 'Extraction 46 and bone graft', 9_200_000, 'card', { planId: 'plan-1' }),
+    T('p-niloufar', 160, 'سهم بیمه تکمیلی دی', 'Supplementary insurance (Dey) share', 8_000_000, 'insurance', { planId: 'plan-1' }),
+    T('p-niloufar', 70, 'قسط اول ایمپلنت', 'Implant — 1st installment', 10_000_000, 'online', { planId: 'plan-1' }),
+    T('p-niloufar', 70, 'جرمگیری', 'Scaling', 1_800_000, 'cash'),
+    T('p-niloufar', 40, 'قسط دوم ایمپلنت', 'Implant — 2nd installment', 5_000_000, 'online', { planId: 'plan-1' }),
+    T('p-arash', 30, 'معاینه و رادیوگرافی', 'Exam and X-ray', 900_000, 'card'),
+    T('p-arash', 120, 'ترمیم ۴۷', 'Filling 47', 1_500_000, 'card'),
+    T('p-sina', 90, 'پالپوتومی و روکش استیل ۷۴', 'Pulpotomy and steel crown 74', 4_500_000, 'online'),
+    T('p-sahar', 60, 'لمینت ۱۲ و ۲۲', 'Laminates 12 and 22', 24_000_000, 'card'),
+    T('p-reza', 180, 'ایمپلنت ۳۶', 'Implant 36', 30_000_000, 'card'),
+    T('p-kaveh', 150, 'درمان ریشه ۴۷', 'Root canal 47', 6_000_000, 'cash'),
+    T('p-parisa', 30, 'درمان ریشه ۲۷', 'Root canal 27', 6_500_000, 'online'),
+    T('p-mina', 100, 'ترمیم ۲۶', 'Filling 26', 1_600_000, 'card'),
+    T('p-omid', 28, 'ارتودنسی — قسط ماهانه', 'Orthodontics — monthly', 4_000_000, 'online'),
+    T('p-leila', 500, 'روکش ۱۶', 'Crown 16', 8_000_000, 'card'),
+  ];
+
+  let iid = 0;
+  const I = (patientId: string, days: number, fa: string, en: string, amount: number, status: Installment['status'], planId?: string): Installment => ({
+    id: `in-${++iid}`, patientId, planId, dueDate: at(days, 12), title: { fa, en }, amount, status,
+  });
+  const installments: Installment[] = [
+    I('p-niloufar', 10, 'قسط سوم ایمپلنت', 'Implant — 3rd installment', 5_000_000, 'due', 'plan-1'),
+    I('p-niloufar', 40, 'روکش ایمپلنت ۴۶ — پیش‌پرداخت', 'Implant crown 46 — deposit', 7_000_000, 'due', 'plan-1'),
+    I('p-niloufar', 70, 'روکش ایمپلنت ۴۶ — تسویه', 'Implant crown 46 — balance', 7_000_000, 'due', 'plan-1'),
+    I('p-arash', -6, 'درمان ریشه ۲۵ — پیش‌پرداخت', 'Root canal 25 — deposit', 3_000_000, 'overdue', 'plan-3'),
+    I('p-arash', 25, 'روکش ۲۵', 'Crown 25', 9_500_000, 'due', 'plan-3'),
+    I('p-omid', 3, 'ارتودنسی — قسط ماهانه', 'Orthodontics — monthly', 4_000_000, 'due'),
+  ];
+
+  // ---------------- Chat ----------------
+  const threads: ChatThread[] = [
+    { id: 'th-1', patientId: 'p-niloufar', channel: 'reception', subject: 'بیمه تکمیلی', status: 'open', createdAt: hoursAgo(80), assigneeId: 'r-karimi' },
+    { id: 'th-2', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-mohammadi', subject: 'رنگ روکش ایمپلنت', status: 'open', createdAt: hoursAgo(4) },
+    { id: 'th-3', patientId: 'p-arash', channel: 'reception', subject: 'نوبت سینا', status: 'open', createdAt: hoursAgo(26), assigneeId: 'r-nouri' },
+  ];
+  let mid = 0;
+  const M = (threadId: string, from: string, text: string, at: string, readBy: string[] = []): ChatMessage => ({ id: `m-${++mid}`, threadId, from, text, at, readBy: [from, ...readBy] });
+  const messages: ChatMessage[] = [
+    M('th-1', 'p-niloufar', 'سلام، وقت بخیر. آیا هزینه روکش ایمپلنت را بیمه تکمیلی دی پوشش می‌دهد؟', hoursAgo(80), ['r-karimi']),
+    M('th-1', 'r-karimi', 'سلام خانم صادقی، وقت شما هم بخیر 🌸 بله، طبق قرارداد فعلی بخشی از هزینه پروتز را پوشش می‌دهد. لطفاً فاکتور را بعد از نصب از بخش اسناد دانلود کنید و برای بیمه ارسال کنید.', hoursAgo(79), ['p-niloufar']),
+    M('th-1', 'p-niloufar', 'ممنونم از راهنمایی‌تون 🙏', hoursAgo(78), ['r-karimi']),
+    M('th-2', 'p-niloufar', 'سلام دکتر، برای روکش ایمپلنت می‌شود رنگ را کمی روشن‌تر از دندان‌های کناری انتخاب کنیم؟ قصد دارم بلیچینگ هم انجام دهم.', hoursAgo(3.2)),
+    M('th-3', 'p-arash', 'سلام، می‌خواستم نوبت پسرم سینا را یک ساعت دیرتر کنم. امکانش هست؟', hoursAgo(26), ['r-nouri']),
+    M('th-3', 'r-nouri', 'سلام آقای کاظمی، بله؛ نوبت ساعت ۱۶:۳۰ برایشان ثبت شد.', hoursAgo(25), ['p-arash']),
+  ];
+
+  // ---------------- AI history ----------------
+  const ai: AIExchange[] = [
+    { id: 'ai-1', patientId: 'p-arash', question: 'آیا کلینیک اقساط بدون پیش‌پرداخت هم دارد؟', articleIds: [], at: hoursAgo(6), answered: false },
+    { id: 'ai-2', patientId: 'p-niloufar', question: 'بعد از کشیدن دندان کی می‌توانم غذا بخورم؟', answer: 'kb-care-extraction', articleIds: ['kb-care-extraction'], at: at(-238), answered: true, feedback: 'up' },
+  ];
+
+  // ---------------- Forms ----------------
+  const forms: FormSubmission[] = [
+    { id: 'fm-1', patientId: 'p-niloufar', kind: 'medicalHistory', title: { fa: 'پرسشنامه سوابق پزشکی', en: 'Medical history questionnaire' }, at: at(-252),
+      answers: { heart: false, diabetes: false, bloodThinners: false, thyroid: true, pregnant: false, smoker: false, allergies: 'Penicillin', meds: 'Levothyroxine 50 mcg' } },
+  ];
+
+  // ---------------- Notifications ----------------
+  let nid = 0;
+  const N = (to: string, kind: Notification['kind'], tfa: string, ten: string, bfa: string, ben: string, atIso: string, link?: string, read = false, refId?: string): Notification => ({
+    id: `n-${++nid}`, to, kind, title: { fa: tfa, en: ten }, body: { fa: bfa, en: ben }, at: atIso, read, link, refId,
+  });
+  const notifications: Notification[] = [
+    N('p-niloufar', 'reminder', 'یادآوری جلسه ویدیویی', 'Video visit reminder', 'جلسه ویدیویی شما با دکتر رضوان پس‌فردا ساعت ۱۸:۰۰ است.', 'Your video visit with Dr. Rezvan is in 2 days at 18:00.', hoursAgo(1), '/appointments'),
+    N('p-niloufar', 'plan', 'طرح درمان جدید', 'New treatment plan', 'دکتر رضایی طرح «بلیچینگ و ترمیم پیشگیرانه ۳۷» را برای شما ارسال کرده است.', 'Dr. Rezaei sent you the plan “Whitening and preventive filling on 37”.', hoursAgo(30), '/plans'),
+    N('p-niloufar', 'payment', 'قسط پیش رو', 'Upcoming installment', 'قسط سوم ایمپلنت (۵٬۰۰۰٬۰۰۰ تومان) ۱۰ روز دیگر سررسید می‌شود.', 'Implant installment 3 (5,000,000 Toman) is due in 10 days.', hoursAgo(20), '/payments'),
+    N('p-niloufar', 'aftercare', 'مراقبت پس از ایمپلنت', 'Implant aftercare', 'نکات مراقبت از ایمپلنت را مرور کنید.', 'Review your implant care instructions.', at(-70, 14), '/care', true),
+    N('p-niloufar', 'recall', 'وقت جرمگیری', 'Time for a cleaning', 'از آخرین جرمگیری شما بیش از ۲ ماه گذشته است.', 'Your next 6-monthly cleaning is coming up.', at(-1), '/book', true),
+    N('staff', 'booking', 'درخواست نوبت فوری', 'Urgent booking request', 'کاوه شریفی — درد شدید (۸ از ۱۰) — دکتر شکروی', 'Kaveh Sharifi — severe pain (8/10) — Dr. Shokravi', hoursAgo(1), '/admin/requests'),
+    N('staff', 'booking', 'درخواست نوبت جدید', 'New booking request', 'آرش کاظمی — جرمگیری — دکتر شکروی', 'Arash Kazemi — scaling — Dr. Shokravi', hoursAgo(2), '/admin/requests'),
+    N('staff', 'booking', 'درخواست نوبت جدید', 'New booking request', 'نیلوفر صادقی — مشاوره بلیچینگ — دکتر رضایی', 'Niloufar Sadeghi — whitening consult — Dr. Rezaei', hoursAgo(5), '/admin/requests'),
+    N('staff', 'aiUnanswered', 'سؤال بی‌پاسخ دستیار هوشمند', 'Unanswered AI question', 'آرش کاظمی: «آیا کلینیک اقساط بدون پیش‌پرداخت هم دارد؟»', 'Arash Kazemi: “Do you offer installments with no deposit?”', hoursAgo(6), '/admin/requests', false, 'ai-1'),
+    N('staff', 'booking', 'درخواست نوبت جدید', 'New booking request', 'بابک نادری — پروتز — دکتر محمدی', 'Babak Naderi — prosthesis — Dr. Mohammadi', hoursAgo(20), '/admin/requests', true),
+  ];
+
+  const activity: ActivityEntry[] = [
+    { id: 'ac-1', at: hoursAgo(25), actorId: 'r-nouri', action: { fa: 'نوبت سینا کاظمی را جابه‌جا کرد', en: 'Rescheduled Sina Kazemi’s appointment' } },
+    { id: 'ac-2', at: hoursAgo(30), actorId: 'd-rezaei', action: { fa: 'طرح درمان برای نیلوفر صادقی ارسال کرد', en: 'Sent a treatment plan to Niloufar Sadeghi' } },
+    { id: 'ac-3', at: hoursAgo(50), actorId: 'a-tavakoli', action: { fa: 'مقاله «ساعات کاری کلینیک» را ویرایش کرد', en: 'Edited KB article “Opening hours”' } },
+    { id: 'ac-4', at: hoursAgo(79), actorId: 'r-karimi', action: { fa: 'به گفتگوی «بیمه تکمیلی» پاسخ داد', en: 'Replied to chat “Supplementary insurance”' } },
+  ];
+
+  return {
+    version: DB_VERSION, users, dentists, patients, appointments, toothRecords, documents, plans, transactions,
+    installments, threads, messages, kb: seedKB, ai, notifications, forms, activity, settings: seedSettings(),
+  };
+}
+
+export function seedSettings(): Settings {
+  const full = { open: '09:00', close: '20:00' };
+  return {
+    clinicName: { fa: 'کلینیک دندانپزشکی دریای نور', en: 'Daryaye Noor Dental Clinic' },
+    address: { fa: 'تهران، خیابان بهشتی، خیابان سرافراز، بین هشتم و دهم، پلاک ۳۸، طبقه دوم', en: 'No. 38, 2nd floor, Sarafraz St. (between 8th & 10th), Beheshti St., Tehran' },
+    phones: ['021-88178610', '021-88769378'],
+    whatsapp: '09392798088',
+    hours: [6, 0, 1, 2, 3].map((day) => ({ day, ...full })).concat([{ day: 4, open: '09:00', close: '15:00' }]),
+    slotMinutes: 30,
+    cancelWindowHours: 24,
+    chatEscalationHours: 2,
+    reminderHours: 24,
+    recallMonths: 6,
+    // Sample prices (Toman) — replace with the clinic's real tariff.
+    services: [
+      { id: 'checkup', name: { fa: 'معاینه و مشاوره', en: 'Check-up & consultation' }, duration: 30, price: 500_000 },
+      { id: 'emergency', name: { fa: 'درد و اورژانس', en: 'Pain / emergency' }, duration: 30, price: 700_000 },
+      { id: 'implant', name: { fa: 'مشاوره ایمپلنت', en: 'Implant consultation' }, duration: 30, price: 600_000 },
+      { id: 'ortho', name: { fa: 'مشاوره ارتودنسی', en: 'Orthodontic consultation' }, duration: 30, price: 600_000 },
+      { id: 'cosmetic', name: { fa: 'زیبایی و طراحی لبخند', en: 'Cosmetic & smile design' }, duration: 30, price: 600_000 },
+      { id: 'laminate', name: { fa: 'لمینت', en: 'Laminates' }, duration: 60, price: 600_000 },
+      { id: 'bleaching', name: { fa: 'بلیچینگ (سفید کردن)', en: 'Whitening' }, duration: 30, price: 500_000 },
+      { id: 'rootCanal', name: { fa: 'درمان ریشه', en: 'Root canal' }, duration: 60, price: 600_000 },
+      { id: 'surgery', name: { fa: 'جراحی و دندان عقل', en: 'Surgery & wisdom teeth' }, duration: 30, price: 600_000 },
+      { id: 'gum', name: { fa: 'لثه و جراحی لثه', en: 'Gums & gum surgery' }, duration: 30, price: 600_000 },
+      { id: 'pediatric', name: { fa: 'دندانپزشکی کودکان', en: 'Children’s dentistry' }, duration: 30, price: 500_000 },
+      { id: 'filling', name: { fa: 'ترمیم (پرکردن)', en: 'Fillings' }, duration: 30, price: 500_000 },
+      { id: 'crown', name: { fa: 'روکش و بریج', en: 'Crowns & bridges' }, duration: 60, price: 600_000 },
+      { id: 'prosthesis', name: { fa: 'پروتز و دندان مصنوعی', en: 'Prostheses & dentures' }, duration: 30, price: 600_000 },
+      { id: 'scaling', name: { fa: 'جرمگیری و بروساژ', en: 'Scaling & polishing' }, duration: 30, price: 1_800_000 },
+    ],
+  };
+}
+
+function hash(s: string) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
