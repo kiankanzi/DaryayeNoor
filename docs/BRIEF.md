@@ -1,8 +1,8 @@
 # Daryaye Noor Clinic — Patient Portal (Demo) · Project Brief
 
-**Status:** Draft v0.2 · 2026-12-06
+**Status:** Draft v0.3 · 2026-12-06
 **Owner:** Daryaye Noor Clinic
-**Deliverable:** A clickable, bilingual (فارسی / English) patient portal demo, hosted on GitHub Pages and running on sample data. It is built so the clinic's real API can replace the sample data later without a rewrite.
+**Deliverable:** A clickable, bilingual patient portal demo for a **dental-only** clinic, with **Persian (فارسی) as the main language** and English as the second, hosted on GitHub Pages and running on sample data. It is built so the clinic's real API can replace the sample data later without a rewrite.
 
 ---
 
@@ -42,7 +42,7 @@ Give patients one place to book, talk to the clinic, see their dental history an
 
 **B. Book a 1:1 consultation**
 - Flow: pick a reason (e.g. check-up, pain, implant consult, ortho consult, cosmetic), then a dentist or "any", then a date and time from free slots, then a short questionnaire (symptoms, pain scale, an optional photo), then confirm.
-- Type: in person or online (video link shown after confirmation).
+- Type: **in person or video call**. A video consultation gets a "Join call" button on the appointment card, active 10 minutes before the start, for both the patient and the dentist.
 - The status runs *Requested → Confirmed / Rescheduled / Declined*, and the request shows up in the staff panel.
 - Patients can reschedule or cancel up to N hours before the visit (the admin sets N).
 
@@ -67,8 +67,9 @@ Give patients one place to book, talk to the clinic, see their dental history an
 - Dentists use the same component in edit mode to add treatments.
 
 **F. AI assistant (knowledge-base only)**
+- The knowledge base is built from the clinic website, including its **aftercare and care-instruction pages**.
 - A chat that answers **only** from the clinic's knowledge base: services, prices, aftercare, FAQ, hours, policies.
-- Each answer cites the knowledge-base article it came from. When nothing in the knowledge base matches well, it says so and offers to "Ask the clinic", which opens a clinic chat.
+- Each answer cites the knowledge-base article it came from. When nothing in the knowledge base matches well, it says so and offers to "Ask the clinic", which opens a clinic chat. **Every unanswered question is also sent automatically to the admin panel as a notification** (question, patient, time and the tooth if one was picked), so staff can reply and add the answer to the knowledge base.
 - Optional context: "I have a problem with tooth 36". Picking a tooth from the chart narrows the answers to that procedure's aftercare.
 - A safety rule always applies: it never diagnoses, and it shows an emergency message for red-flag words such as swelling, fever or uncontrolled bleeding.
 - **Demo engine:** retrieval inside the browser (bilingual keyword and fuzzy search over the knowledge-base articles) with templated answers. It is free, needs no API key and works on GitHub Pages.
@@ -84,13 +85,14 @@ Give patients one place to book, talk to the clinic, see their dental history an
 - Family members (optional, later): a parent can manage a child's profile.
 
 **I. Language switch**
-- One click switches between فارسی and English. The whole layout mirrors (RTL/LTR), and Persian uses the Vazirmatn font.
+- **Persian is the default** on first visit. One click switches between فارسی and English. The whole layout mirrors (RTL/LTR), and Persian uses the Vazirmatn font.
 - The Persian side also switches to Persian digits, the Jalali calendar and Toman amounts (e.g. ۱٬۲۵۰٬۰۰۰ تومان).
 - The language you pick is remembered, and every sample record has content in both languages.
 
 ### 3.2 Staff and admin side
 
 **J. Admin and request panel**
+- Notification bell, with a counter, for unanswered AI questions, new bookings and unanswered chats.
 - Requests inbox: new bookings, reschedule and cancel requests, chat threads waiting for a reply, and "Ask the clinic" escalations from the AI. Each can be filtered and assigned, with SLA badges.
 - Clinic calendar: day, week and per-dentist views, drag to reschedule, and blocked times.
 - Patient directory: search, open a patient's profile, tooth chart, history, payments and chats.
@@ -104,21 +106,21 @@ Give patients one place to book, talk to the clinic, see their dental history an
 
 ## 4. Extra features to consider
 
-Each of these is cheap to add on top of the core features. Mark the ones you want.
+**All of these are in the demo.** Features that need a real server (e.g. SMS) are simulated as in-app notifications.
 
 | # | Feature | Why | Suggested |
 |---|---|---|---|
 | 1 | **Treatment plans and estimates** (patients see and accept a plan with costs per phase) | The most common portal feature in dental software, and it drives acceptance | ✅ Demo |
-| 2 | **Documents and X-rays** gallery (sample images) | Patients regularly ask for their images | ✅ Demo |
+| 2 | **X-rays and documents** section: X-rays (panoramic, periapical, bitewing) linked to teeth, plus prescriptions, invoices, consent forms and lab reports, with a viewer (zoom, brightness), download and upload | Patients regularly ask for their images | ✅ Demo |
 | 3 | **Pre-visit forms and consent** (medical history, e-signature) | Saves time at the front desk | ✅ Demo |
 | 4 | **Aftercare instructions** linked to each procedure | Fewer follow-up calls, and it feeds the AI | ✅ Demo |
 | 5 | **Recall reminders** (6-month check-up) | Brings patients back | ✅ Demo |
 | 6 | **Feedback and rating** after each visit | Quality signal | ✅ Demo |
-| 7 | Waitlist for earlier slots | Fills cancellations | Later |
-| 8 | SMS, Telegram, WhatsApp or email notifications | Real reminders need a server | Later |
-| 9 | Family accounts | Parents managing children | Later |
-| 10 | Before and after gallery, smile simulation | Marketing | Later |
-| 11 | Activity and audit log | Required once data is real | ✅ Admin only |
+| 7 | Waitlist for earlier slots | Fills cancellations | ✅ Demo |
+| 8 | SMS, Telegram, WhatsApp or email notifications | Real reminders need a server | ✅ Demo |
+| 9 | Family accounts | Parents managing children | ✅ Demo |
+| 10 | Before and after gallery, smile simulation | Marketing | ✅ Demo |
+| 11 | Activity and audit log | Required once data is real | ✅ Demo |
 | 12 | Dark mode | Nice to have | ✅ Demo |
 
 ---
@@ -183,6 +185,13 @@ Entities: `User`, `Role`, `Patient`, `Dentist`, `Appointment`, `BookingRequest`,
 
 ## 10. Decisions so far
 
+- Clinic: **dental only**. Main language: **Persian**, with English as the second language.
+- Consultations: **in person and video call**. The demo's video call is a **simulated in-portal call room** (your own camera preview, mute, camera on/off, end call, side chat) and connects to no one. A real provider is plugged in later.
+- Extras: **all of section 4**, including the **X-ray and documents** section.
+- AI: answers from the website content, **care instructions included**.
+- Admin notifications fire when (a) the AI can't answer or the patient taps "Ask the clinic", (b) the patient marks an AI answer as not helpful, (c) a clinic-chat message has no staff reply within a time the admin sets (default 2 h).
+- Dentists, logo and colors: **taken from the website**. Sample patients stay fictional.
+- Getting the website content: through **your computer, connected with Remote Control**.
 - AI chat in the demo: **browser search over the knowledge base, no API key**.
 - Roles: **Patient, Dentist, Receptionist, Admin**.
 - Persian locale: **Jalali calendar + Toman + Persian digits + RTL**.
@@ -190,9 +199,5 @@ Entities: `User`, `Role`, `Patient`, `Dentist`, `Appointment`, `BookingRequest`,
 
 ## 11. Open questions
 
-1. **Clinic website content.** daryayenoorclinic.com could not be loaded from the build environment (connection reset). Please send the site's text (services, dentists, hours, address, FAQ, prices, aftercare pages) or brand files (logo, colors). Until then the demo uses clearly marked sample content.
-2. Is this a **dental-only** clinic, or are there other specialties?
-3. Which **extras** from section 4 do you want in the demo?
-4. Should the **AI assistant's escalation** go to the clinic chat (default), or to a callback request?
-5. Should consultations be **in person only**, or also online (video)?
-6. Will the portal live at a **subdomain** later (e.g. portal.daryayenoorclinic.com)? GitHub Pages can serve a custom domain.
+1. **Clinic website content** (still blocked). daryayenoorclinic.com could not be loaded from the build environment (connection reset). Please send the site's text (services, dentists, hours, address, FAQ, prices, aftercare pages) or brand files (logo, colors). Until then the demo uses clearly marked sample content.
+2. Will the portal live at a **subdomain** later (e.g. portal.daryayenoorclinic.com)? GitHub Pages can serve a custom domain.
