@@ -199,5 +199,5 @@ Entities: `User`, `Role`, `Patient`, `Dentist`, `Appointment`, `BookingRequest`,
 
 ## 11. Open questions
 
-1. **Clinic website content** (still blocked). daryayenoorclinic.com could not be loaded from the build environment (connection reset). Please send the site's text (services, dentists, hours, address, FAQ, prices, aftercare pages) or brand files (logo, colors). Until then the demo uses clearly marked sample content.
+1. **Clinic website content:** collected from search-engine excerpts of the site, in [site-content.md](site-content.md): services, dentists, hours, contact details, care instructions and Q&A. **Still needed:** logo, brand colors, dentist photos, prices, and the bleaching and prosthesis care instructions.
 - Hosting later: the portal **will live inside the clinic website** (e.g. daryayenoorclinic.com/portal). It will be built as a static bundle that can be served from a sub-path, so it can sit on the existing site's server, inside Iran.
