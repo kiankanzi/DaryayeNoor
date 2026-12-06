@@ -17,10 +17,10 @@ function BrandMark({ dark }: { dark?: boolean }) {
   const { t } = useT();
   return (
     <div className="flex items-center gap-3">
-      <img src="./brand/logo.svg" alt="" className="h-11 w-11 rounded-2xl shadow-glow" />
+      <img src="./brand/logo.svg" alt="" className={cx('h-11 w-11 rounded-2xl shadow-glow', !dark && 'ring-1 ring-brand-100 dark:ring-0')} />
       <div className="leading-tight">
         <p className={cx('font-bold', dark ? 'text-white' : 'text-ink-900 dark:text-white')}>{t('clinic')}</p>
-        <p className={cx('text-xs', dark ? 'text-brand-300' : 'text-brand-600 dark:text-brand-300')}>{t('appName')}</p>
+        <p className={cx('text-xs', dark ? 'text-gold-300' : 'text-gold-700 dark:text-gold-300')}>{t('appName')}</p>
       </div>
     </div>
   );
@@ -67,20 +67,23 @@ export function PatientLogin() {
 
   return (
     <div className="min-h-screen relative overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(900px_500px_at_80%_0%,rgba(167,139,250,0.35),transparent),radial-gradient(700px_500px_at_0%_100%,rgba(124,58,237,0.25),transparent)]" />
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(900px_500px_at_80%_0%,rgba(193,131,214,0.30),transparent),radial-gradient(700px_500px_at_0%_100%,rgba(224,193,137,0.28),transparent)]" />
       <header className="flex items-center justify-between px-5 sm:px-10 h-20">
         <BrandMark />
         <div className="flex items-center gap-2"><LangSwitch /><ThemeSwitch /></div>
       </header>
 
       <main className="max-w-6xl mx-auto px-5 sm:px-10 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-10 items-start">
-        <section className="pt-6 lg:pt-16 animate-fade-up">
+        <section className="pt-6 lg:pt-12 animate-fade-up">
+          <img src="./brand/logo-mark.svg" alt={t('clinic')} className="h-20 sm:h-24 w-auto mb-8 dark:hidden" />
+          <img src="./brand/logo-mark-dark.svg" alt={t('clinic')} className="h-20 sm:h-24 w-auto mb-8 hidden dark:block" />
           <Badge tone="brand">{t('demo')}</Badge>
           <h1 className="mt-4 text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.15] text-ink-900 dark:text-white">
-            {lang === 'fa' ? <>لبخند شما،<br /><span className="bg-gradient-to-l from-brand-500 to-brand-800 bg-clip-text text-transparent">همیشه در دسترس.</span></>
-              : <>Your smile,<br /><span className="bg-gradient-to-r from-brand-500 to-brand-800 bg-clip-text text-transparent">always within reach.</span></>}
+            {lang === 'fa' ? <>لبخند شما،<br /><span className="bg-gradient-to-l from-brand-500 to-brand-800 dark:from-brand-300 dark:to-brand-500 bg-clip-text text-transparent">همیشه در دسترس.</span></>
+              : <>Your smile,<br /><span className="bg-gradient-to-r from-brand-500 to-brand-800 dark:from-brand-300 dark:to-brand-500 bg-clip-text text-transparent">always within reach.</span></>}
           </h1>
-          <p className="mt-4 text-ink-600 dark:text-ink-300 max-w-lg leading-relaxed">
+          <span className="block mt-5 h-1 w-20 rounded-full bg-gradient-to-l from-gold-200 via-gold-300 to-gold-500" />
+          <p className="mt-5 text-ink-600 dark:text-ink-300 max-w-lg leading-relaxed">
             {lang === 'fa'
               ? 'نوبت‌دهی، گفتگو با کلینیک، پرونده دندان‌ها، رادیوگرافی‌ها، طرح درمان، پرداخت‌ها و دستیار هوشمند — همه در یک جا.'
               : 'Bookings, clinic chat, your dental chart, X-rays, treatment plans, payments and a smart assistant — all in one place.'}
@@ -169,7 +172,7 @@ export function StaffLogin() {
 
   return (
     <div className="min-h-screen bg-ink-950 text-white relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(800px_500px_at_50%_-10%,rgba(124,58,237,0.45),transparent),radial-gradient(600px_400px_at_100%_100%,rgba(91,33,182,0.35),transparent)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(800px_500px_at_50%_-10%,rgba(122,35,140,0.55),transparent),radial-gradient(600px_400px_at_100%_100%,rgba(224,193,137,0.16),transparent)]" />
       <div className="absolute inset-0 opacity-[0.07] bg-[linear-gradient(rgba(255,255,255,.6)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.6)_1px,transparent_1px)] bg-[size:48px_48px]" />
       <header className="relative flex items-center justify-between px-5 sm:px-10 h-20">
         <BrandMark dark />
@@ -178,7 +181,7 @@ export function StaffLogin() {
 
       <main className="relative max-w-5xl mx-auto px-5 sm:px-10 pb-16 pt-4 grid lg:grid-cols-[1fr_1.1fr] gap-8 items-start">
         <section className="rounded-4xl bg-white/[0.06] ring-1 ring-white/10 backdrop-blur-xl p-7 animate-fade-up">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full bg-brand-500/20 text-brand-200 px-3 py-1"><Lock size={12} />{t('staffPortal')}</span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full bg-gold-300/15 text-gold-200 ring-1 ring-gold-300/25 px-3 py-1"><Lock size={12} />{t('staffPortal')}</span>
           <h1 className="text-2xl font-bold mt-4">{t('staffLoginTitle')}</h1>
           <p className="text-sm text-white/60 mt-1">{t('staffLoginSub')}</p>
           <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>

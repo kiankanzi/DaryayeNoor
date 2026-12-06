@@ -56,7 +56,8 @@ export function PatientHome() {
         {/* Next appointment hero */}
         <div className="lg:col-span-2 relative overflow-hidden rounded-4xl p-6 sm:p-7 text-white bg-gradient-to-br from-brand-500 via-brand-700 to-brand-900 shadow-glow animate-fade-up">
           <div className="absolute -top-24 -end-24 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
-          <div className="absolute -bottom-32 -start-10 h-72 w-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
+          <div className="absolute -bottom-32 -start-10 h-72 w-72 rounded-full bg-gold-300/25 blur-3xl" />
+          <img src="./brand/logo-mark-dark.svg" alt="" className="absolute -bottom-4 -end-6 w-64 opacity-[0.12] pointer-events-none" />
           <div className="relative">
             <p className="text-brand-100 text-sm font-medium">{t('nextAppt')}</p>
             {next ? (

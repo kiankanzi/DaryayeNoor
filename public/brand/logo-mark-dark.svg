@@ -1,0 +1,10 @@
+<!-- Mark for dark backgrounds: the plum is lightened so it stays visible. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.5 -0.5 80 38.5">
+  <g id="h">
+    <path fill="#E0C189" d="M0 9.6 L9.6 1.6 L19.6 10 Q24.5 18 28.9 37.4 Q22 22 8 12.6 Q4 10.6 0 9.6 Z"/>
+    <path fill="#C98ADB" d="M15.4 0 H34.6 L25 12.3 Z"/>
+    <path fill="#C98ADB" d="M27 16 H38 L33 35.4 Z"/>
+  </g>
+  <use href="#h" transform="translate(79 0) scale(-1 1)"/>
+  <path fill="#C98ADB" d="M39.5 -0.4 L50.8 12 H28.2 Z"/>
+</svg>

@@ -5,9 +5,15 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Plum from the clinic logo (#7A238C is brand-700)
         brand: {
-          50: '#f6f3ff', 100: '#ede8ff', 200: '#ddd4ff', 300: '#c4b2ff', 400: '#a585fd',
-          500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9', 800: '#5b21b6', 900: '#4c1d95', 950: '#2e1065',
+          50: '#fbf6fd', 100: '#f5eafa', 200: '#ead3f3', 300: '#d9b0e6', 400: '#c183d6',
+          500: '#a24fbd', 600: '#8a2fa0', 700: '#7a238c', 800: '#621c71', 900: '#4d175a', 950: '#2f0a38',
+        },
+        // Gold from the clinic logo (#E0C189 is gold-300), used sparingly as an accent
+        gold: {
+          50: '#fdf9f1', 100: '#f9f0dd', 200: '#f1e0bd', 300: '#e0c189', 400: '#d4a965',
+          500: '#c08f45', 600: '#a57336', 700: '#845a2e', 800: '#6c4a2a', 900: '#5a3e26',
         },
         ink: {
           50: '#f8f7fb', 100: '#f0eef6', 200: '#e3e0ec', 300: '#c9c4d8', 400: '#9d97b0',
@@ -19,8 +25,8 @@ export default {
         en: ['"Inter Variable"', 'Vazirmatn', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        soft: '0 1px 2px rgb(46 16 101 / 0.04), 0 8px 24px -8px rgb(46 16 101 / 0.10)',
-        glow: '0 10px 30px -10px rgb(124 58 237 / 0.55)',
+        soft: '0 1px 2px rgb(47 10 56 / 0.04), 0 8px 24px -8px rgb(47 10 56 / 0.10)',
+        glow: '0 10px 30px -10px rgb(122 35 140 / 0.55)',
       },
       borderRadius: { '4xl': '2rem' },
       keyframes: {

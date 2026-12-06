@@ -13,6 +13,9 @@
   *::-webkit-scrollbar-thumb { @apply bg-ink-200 dark:bg-ink-700 rounded-full; }
 }
 
+/* The logo's plum is too dark to read as text on dark backgrounds: lighten plum text in dark mode. */
+.dark .text-brand-600, .dark .text-brand-700 { @apply text-brand-300; }
+
 @layer utilities {
   .tabular-nums { font-variant-numeric: tabular-nums; }
   .scrollbar-none::-webkit-scrollbar { display: none; }

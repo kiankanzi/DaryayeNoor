@@ -18,12 +18,11 @@ export function Logo({ compact }: { compact?: boolean }) {
   const { t } = useT();
   return (
     <Link to="/" className="flex items-center gap-2.5 min-w-0">
-      {/* Clinic logo: replace public/brand/logo.svg with the real file */}
-      <img src="./brand/logo.svg" alt="" className="h-10 w-10 rounded-2xl shadow-glow shrink-0" />
+      <img src="./brand/logo.svg" alt="" className="h-10 w-10 rounded-2xl shadow-glow ring-1 ring-brand-100 dark:ring-0 shrink-0" />
       {!compact && (
         <span className="min-w-0 leading-tight">
           <span className="block font-bold text-ink-900 dark:text-white truncate">{t('clinicShort')}</span>
-          <span className="block text-[11px] text-brand-600 dark:text-brand-300 truncate">{t('appName')}</span>
+          <span className="block text-[11px] text-gold-700 dark:text-gold-300 truncate">{t('appName')}</span>
         </span>
       )}
     </Link>

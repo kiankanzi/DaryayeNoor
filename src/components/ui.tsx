@@ -236,7 +236,7 @@ export function SignaturePad({ onChange, height = 140 }: { onChange: (dataUrl: s
     c.width = c.offsetWidth * ratio; c.height = height * ratio;
     const ctx = c.getContext('2d')!;
     ctx.scale(ratio, ratio);
-    ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#4c1d95';
+    ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#4d175a';
   }, [height]);
   const pos = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   return (

@@ -68,7 +68,7 @@ npm run dev
 
 ## Before going live
 
-- **Logo:** replace `public/brand/logo.svg` with the clinic's real logo (same file name, or update `src/components/Layout.tsx`). The current file is a placeholder.
+- **Logo:** the clinic's mark is in `public/brand/`: `logo-mark.svg` (light backgrounds), `logo-mark-dark.svg` (dark backgrounds) and `logo.svg` (square icon). They are vector traces of the supplied logo (`logo-original.png`); swap in the designer's original vector files if the clinic has them. The colour palette follows the logo: plum `#7A238C` (`brand-700`) with gold `#E0C189` (`gold-300`) as an accent, set in `tailwind.config.js`.
 - **Prices:** the service prices in `src/data/seed.ts` (`seedSettings`) are samples.
 - **Real data:** every write goes through `src/data/api.ts`, and the shapes are in `src/data/types.ts`. To connect the clinic's backend:
   1. Set `VITE_API_BASE_URL`.
