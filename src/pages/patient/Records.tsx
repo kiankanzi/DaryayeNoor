@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ScanLine, FileText, Upload, Download, ZoomIn, ZoomOut, RotateCcw, Printer, Pill, FileSignature, FlaskConical, Receipt, File } from 'lucide-react';
+import { ScanLine, FileText, Upload, Download, ZoomIn, ZoomOut, RotateCcw, Printer, Pill, FileSignature, FlaskConical, Receipt, File, PenLine } from 'lucide-react';
 import { useDB } from '../../data/store';
 import { addDocument } from '../../data/api';
 import { usePatientId, useT } from '../../lib/session';
 import { Badge, Button, Card, Empty, Modal, PageHeader, Tabs, Toggle, cx, toast } from '../../components/ui';
 import { XRay } from '../../components/teeth/XRay';
+import { DocStage, MarksOverlay } from '../../components/AnnotatedDoc';
 import { download, fmtDate, toDigits } from '../../lib/format';
 import { docKindLabel } from '../../lib/i18n';
-import type { DocItem, ToothRecord } from '../../data/types';
+import type { DocItem, DocMark, ToothRecord } from '../../data/types';
 
 export function Records({ patientId: forced, staffView }: { patientId?: string; staffView?: boolean }) {
   const self = usePatientId();
@@ -57,7 +58,7 @@ export function Records({ patientId: forced, staffView }: { patientId?: string; 
                 <button key={x.id} onClick={() => setOpen(x)} className={cx('text-start rounded-3xl overflow-hidden bg-white dark:bg-ink-900 ring-1 shadow-soft hover:-translate-y-0.5 transition', hl ? 'ring-2 ring-brand-500' : 'ring-ink-100 dark:ring-ink-800')}>
                   <div className="aspect-[16/9] bg-black"><XRay kind={x.kind} records={records} asOf={x.date} teeth={x.teeth} dentition={dentition} /></div>
                   <div className="p-4">
-                    <div className="flex items-center gap-2"><Badge tone="slate">{docKindLabel(x.kind, lang)}</Badge>{x.teeth && <span className="text-xs text-ink-500">{x.teeth.map((n) => toDigits(n, lang)).join('، ')}</span>}</div>
+                    <div className="flex items-center gap-2"><Badge tone="slate">{docKindLabel(x.kind, lang)}</Badge>{x.teeth && <span className="text-xs text-ink-500">{x.teeth.map((n) => toDigits(n, lang)).join('، ')}</span>}{db.marks.some((m) => m.docId === x.id) && <Badge tone="brand" className="ms-auto"><PenLine size={11} /></Badge>}</div>
                     <p className="font-medium text-sm mt-2">{L(x.title)}</p>
                     <p className="text-xs text-ink-500 mt-0.5">{fmtDate(x.date, lang)} · {L(db.users.find((u) => u.id === x.dentistId)?.name)}</p>
                   </div>
@@ -76,6 +77,7 @@ export function Records({ patientId: forced, staffView }: { patientId?: string; 
                 <span className="block font-medium text-sm truncate">{L(d.title)}</span>
                 <span className="block text-xs text-ink-500">{fmtDate(d.date, lang)}{d.dentistId ? ` · ${L(db.users.find((u) => u.id === d.dentistId)?.name)}` : ''}</span>
               </span>
+              {db.marks.some((m) => m.docId === d.id) && <PenLine size={14} className="text-brand-500" />}
               <Badge>{docKindLabel(d.kind, lang)}</Badge>
             </button>
           ))}
@@ -112,6 +114,8 @@ function XRayViewer({ doc, onClose, records, dentition }: { doc: DocItem; onClos
   const [b, setB] = useState(100);
   const [c, setC] = useState(100);
   const [inv, setInv] = useState(false);
+  const marks = useDB((d) => d.marks.filter((m) => m.docId === doc.id));
+  const [showMarks, setShowMarks] = useState(true);
   const wrap = useRef<HTMLDivElement>(null);
   const filter = `brightness(${b}%) contrast(${c}%)${inv ? ' invert(1)' : ''}`;
   return (
@@ -119,7 +123,10 @@ function XRayViewer({ doc, onClose, records, dentition }: { doc: DocItem; onClos
       <div className="grid lg:grid-cols-[1fr_220px] gap-5">
         <div ref={wrap} className="rounded-3xl overflow-auto bg-black aspect-[16/9]" onWheel={(e) => { if (e.ctrlKey) { e.preventDefault(); setZoom((z) => Math.min(4, Math.max(1, z - e.deltaY / 400))); } }}>
           <div style={{ transform: `scale(${zoom})`, transformOrigin: 'center center', width: '100%', height: '100%', transition: 'transform .15s' }}>
-            <XRay kind={doc.kind} records={records} asOf={doc.date} teeth={doc.teeth} dentition={dentition} filter={filter} />
+            <div className="relative w-full h-full">
+              <XRay kind={doc.kind} records={records} asOf={doc.date} teeth={doc.teeth} dentition={dentition} filter={filter} />
+              {showMarks && <MarksOverlay marks={marks} />}
+            </div>
           </div>
         </div>
         <div className="space-y-4">
@@ -134,6 +141,7 @@ function XRayViewer({ doc, onClose, records, dentition }: { doc: DocItem; onClos
           <label className="block"><span className="text-xs text-ink-500">{t('brightness')}</span><input type="range" min={50} max={180} value={b} onChange={(e) => setB(+e.target.value)} className="w-full accent-brand-600" /></label>
           <label className="block"><span className="text-xs text-ink-500">{t('contrast')}</span><input type="range" min={50} max={220} value={c} onChange={(e) => setC(+e.target.value)} className="w-full accent-brand-600" /></label>
           <Toggle checked={inv} onChange={setInv} label={t('invert')} />
+          {marks.length > 0 && <MarksNote marks={marks} show={showMarks} setShow={setShowMarks} />}
           <div className="flex gap-2 pt-2">
             <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={() => { setZoom(1); setB(100); setC(100); setInv(false); }}>{t('resetView')}</Button>
             <Button size="sm" variant="soft" icon={<Download size={14} />} onClick={() => {
@@ -153,6 +161,8 @@ function DocViewer({ doc, onClose }: { doc: DocItem; onClose: () => void }) {
   const db = useDB((d) => d);
   const dentist = db.users.find((u) => u.id === doc.dentistId);
   const isImage = doc.mime?.startsWith('image/') && doc.kind === 'upload';
+  const marks = db.marks.filter((m) => m.docId === doc.id);
+  const [showMarks, setShowMarks] = useState(true);
   const html = `<!doctype html><html lang="${lang}" dir="${lang === 'fa' ? 'rtl' : 'ltr'}"><meta charset="utf-8"><title>${L(doc.title)}</title><body style="font-family:Vazirmatn,Tahoma,sans-serif;max-width:720px;margin:40px auto;line-height:1.9"><h2>${L(db.settings.clinicName)}</h2><p>${L(db.settings.address)}</p><hr><h3>${L(doc.title)}</h3><p>${fmtDate(doc.date, lang)} — ${L(dentist?.name)}</p><pre style="font-family:inherit;white-space:pre-wrap">${L(doc.body)}</pre></body></html>`;
   return (
     <Modal open onClose={onClose} title={L(doc.title)} wide
@@ -160,7 +170,13 @@ function DocViewer({ doc, onClose }: { doc: DocItem; onClose: () => void }) {
         <Button variant="secondary" icon={<Printer size={14} />} onClick={() => { const w = window.open('', '_blank'); w?.document.write(html); w?.document.close(); w?.print(); }}>{t('print')}</Button>
         <Button icon={<Download size={14} />} onClick={() => doc.dataUrl && doc.kind === 'upload' ? (() => { const a = document.createElement('a'); a.href = doc.dataUrl!; a.download = L(doc.title); a.click(); })() : download(`${doc.id}.html`, html, 'text/html')}>{t('download')}</Button>
       </>}>
-      {isImage ? <img src={doc.dataUrl} alt="" className="rounded-2xl max-h-[60vh] mx-auto" /> : doc.kind === 'upload' ? (
+      {marks.length > 0 && (
+        <div className="mb-5 space-y-3">
+          <MarksNote marks={marks} show={showMarks} setShow={setShowMarks} />
+          {showMarks && <DocStage doc={doc} marks={marks} />}
+        </div>
+      )}
+      {marks.length > 0 && showMarks ? null : isImage ? <img src={doc.dataUrl} alt="" className="rounded-2xl max-h-[60vh] mx-auto" /> : doc.kind === 'upload' ? (
         <p className="text-sm text-ink-500">{L(doc.title)}</p>
       ) : (
         <div className="rounded-3xl ring-1 ring-ink-100 dark:ring-ink-800 p-6 bg-white dark:bg-ink-950">
@@ -175,5 +191,19 @@ function DocViewer({ doc, onClose }: { doc: DocItem; onClose: () => void }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+function MarksNote({ marks, show, setShow }: { marks: DocMark[]; show: boolean; setShow: (v: boolean) => void }) {
+  const { t, L, lang } = useT();
+  const db = useDB((d) => d);
+  const last = marks[marks.length - 1];
+  const by = db.users.find((u) => u.id === last.byUserId);
+  return (
+    <div className="rounded-2xl bg-brand-50 dark:bg-brand-900/30 p-3 text-xs space-y-2">
+      <p className="flex items-center gap-1.5 font-medium text-brand-700 dark:text-brand-200"><PenLine size={13} />{t('marksFromVisit')}</p>
+      <p className="text-ink-500">{L(by?.name)} · {fmtDate(last.at, lang)}</p>
+      <Toggle checked={show} onChange={setShow} label={t('showMarks')} />
+    </div>
   );
 }

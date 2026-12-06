@@ -4,7 +4,7 @@ import { useSession } from './lib/session';
 import { Layout } from './components/Layout';
 import { Toaster } from './components/ui';
 import { checkChatEscalations } from './data/api';
-import { Login } from './pages/Login';
+import { PatientLogin, StaffLogin } from './pages/Login';
 import { PatientHome } from './pages/patient/Home';
 import { Book } from './pages/patient/Book';
 import { Appointments } from './pages/patient/Appointments';
@@ -40,7 +40,15 @@ export function App() {
     return () => clearInterval(id);
   }, []);
 
-  if (!user) return (<><Login /><Toaster /></>);
+  if (!user) return (
+    <>
+      <Routes>
+        <Route path="/staff" element={<StaffLogin />} />
+        <Route path="*" element={<PatientLogin />} />
+      </Routes>
+      <Toaster />
+    </>
+  );
 
   const staff = user.role !== 'patient';
   return (

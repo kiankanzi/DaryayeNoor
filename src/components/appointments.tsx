@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
-import { CalendarPlus, Clock, MapPin, Video } from 'lucide-react';
+import { CalendarPlus, Clock, MapPin, Video, Wallet } from 'lucide-react';
 import type { Appointment, DB } from '../data/types';
 import { useDB } from '../data/store';
 import { useT } from '../lib/session';
 import { apptStatusLabel } from '../lib/i18n';
-import { download, fmtDate, fmtTime } from '../lib/format';
+import { download, fmtDate, fmtMoney, fmtNum, fmtTime } from '../lib/format';
 import { Avatar, Badge, Button, cx } from './ui';
 
 export const apptTone = (s: Appointment['status']) =>
@@ -51,6 +51,13 @@ export function ApptRow({ a, showPatient, actions, compact }: { a: Appointment; 
           {who && <span className="inline-flex items-center gap-1.5"><Avatar name={who.name} hue={who.avatarHue} size={18} />{L(who.name)}</span>}
           {a.mode === 'inPerson' && !compact && <span className="inline-flex items-center gap-1"><MapPin size={12} />{t('clinicShort')}</span>}
         </div>
+        {!compact && a.estimate && ['confirmed', 'completed'].includes(a.status) && (
+          <div className="mt-1.5 inline-flex flex-wrap items-center gap-x-2 text-xs rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-200 px-2 py-1">
+            <Wallet size={12} /><span>{t('estimate')}: <b>{fmtMoney(a.estimate.price, lang)}</b> · {fmtNum(a.estimate.duration, lang)} {t('minutes')}</span>
+            {a.estimate.note && <span className="text-emerald-700/80 dark:text-emerald-300/80">— {a.estimate.note}</span>}
+          </div>
+        )}
+        {!compact && a.status === 'requested' && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{t('pendingEstimate')}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>

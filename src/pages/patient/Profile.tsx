@@ -4,11 +4,13 @@ import { useDB } from '../../data/store';
 import { updateProfile } from '../../data/api';
 import { usePatientId, useSession, useT } from '../../lib/session';
 import { Avatar, Button, Card, CardHeader, Field, Input, PageHeader, Select, Toggle, toast } from '../../components/ui';
+import { CareTeamCard } from '../../components/CareTeam';
 import { ageFrom, fmtDate, toDigits } from '../../lib/format';
 import type { Patient, User } from '../../data/types';
 
-export function Profile() {
-  const pid = usePatientId();
+export function Profile({ patientId: forced, staffView }: { patientId?: string; staffView?: boolean } = {}) {
+  const self = usePatientId();
+  const pid = forced ?? self;
   const { user, setSubjectId } = useSession();
   const { t, L, lang } = useT();
   const db = useDB((d) => d);
@@ -21,24 +23,25 @@ export function Profile() {
   const [allergies, setAllergies] = useState(list(p0.allergies));
   const [meds, setMeds] = useState(list(p0.medications));
   const [conds, setConds] = useState(list(p0.conditions));
-  const family = (db.patients.find((x) => x.id === user!.id)?.guardianOf ?? []).map((id) => db.users.find((x) => x.id === id)!).filter(Boolean);
+  const family = staffView ? [] : (db.patients.find((x) => x.id === user!.id)?.guardianOf ?? []).map((id) => db.users.find((x) => x.id === id)!).filter(Boolean);
 
   const save = () => {
-    updateProfile(pid, { name: u.name, phone: u.phone, email: u.email }, { ...p, allergies: parse(allergies), medications: parse(meds), conditions: parse(conds) });
+    updateProfile(pid, { name: u.name, phone: u.phone, email: u.email }, { ...p, allergies: parse(allergies), medications: parse(meds), conditions: parse(conds) }, user!.id);
     toast(t('saved'));
   };
 
   return (
     <div>
-      <PageHeader title={t('profileTitle')} icon={<UserRound size={22} />} action={<Button icon={<Save size={16} />} onClick={save}>{t('save')}</Button>} />
+      {staffView ? <div className="flex justify-end mb-4"><Button icon={<Save size={16} />} onClick={save}>{t('save')}</Button></div>
+        : <PageHeader title={t('profileTitle')} icon={<UserRound size={22} />} action={<Button icon={<Save size={16} />} onClick={save}>{t('save')}</Button>} />}
       <div className="grid lg:grid-cols-[320px_1fr] gap-5">
         <div className="space-y-5">
           <Card className="p-6 text-center">
             <Avatar name={u0.name} hue={u0.avatarHue} size={88} className="mx-auto shadow-glow" />
             <p className="font-bold text-lg mt-3">{L(u0.name)}</p>
             <p className="text-sm text-ink-500">{toDigits(ageFrom(p0.birthDate), lang)} {t('years')} · <span dir="ltr">{toDigits(u0.phone, lang)}</span></p>
-            <p className="text-xs text-ink-500 mt-3">{t('primaryDentist')}: <b>{L(db.users.find((x) => x.id === p0.primaryDentistId)?.name)}</b></p>
           </Card>
+          {!staffView && <CareTeamCard patientId={pid} />}
           {family.length > 0 && (
             <Card>
               <CardHeader title={t('family')} icon={<Users2 size={16} />} />

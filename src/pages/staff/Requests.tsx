@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Inbox, Check, X, Sparkles, ThumbsDown, MessageSquareWarning, BookPlus, Reply, AlertTriangle, Clock } from 'lucide-react';
+import { Inbox, Check, X, Sparkles, ThumbsDown, MessageSquareWarning, BookPlus, Reply, AlertTriangle, Clock, Share2 } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { resolveAI, setAppointmentStatus } from '../../data/api';
+import { resolveAI, respondReferral, setAppointmentStatus } from '../../data/api';
 import { useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, Empty, Modal, PageHeader, Tabs, Textarea, cx, toast } from '../../components/ui';
 import { ApptRow } from '../../components/appointments';
+import { EstimateModal } from '../../components/EstimateModal';
 import { fmtNum, relTime, toothLabelSafe } from './util';
-import type { AIExchange } from '../../data/types';
+import type { AIExchange, Appointment, Referral } from '../../data/types';
 
 export function Requests() {
   const { user } = useSession();
@@ -20,14 +21,22 @@ export function Requests() {
   const aiOpen = ai.filter((a) => !a.resolvedBy).length;
   const chats = db.threads.filter((th) => th.escalatedAt && (!isDentist || th.dentistId === user!.id)).sort((a, b) => Number(a.status === 'closed') - Number(b.status === 'closed'));
   const chatsOpen = chats.filter((c) => c.status === 'open').length;
-  const [tab, setTab] = useState<'bookings' | 'ai' | 'chats'>(bookings.length || (!aiOpen && !chatsOpen) ? 'bookings' : aiOpen ? 'ai' : 'chats');
+  const isAdmin = user!.role === 'admin';
+  const refs = db.referrals.filter((r) => isAdmin || r.toId === user!.id || r.fromId === user!.id)
+    .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || b.createdAt.localeCompare(a.createdAt));
+  const refsOpen = refs.filter((r) => r.status === 'pending' && (isAdmin || r.toId === user!.id)).length;
+  const [tab, setTab] = useState<'bookings' | 'referrals' | 'ai' | 'chats'>(
+    bookings.length ? 'bookings' : refsOpen ? 'referrals' : aiOpen ? 'ai' : chatsOpen ? 'chats' : 'bookings');
   const [replying, setReplying] = useState<AIExchange | null>(null);
+  const [approving, setApproving] = useState<Appointment | null>(null);
+  const [answering, setAnswering] = useState<{ r: Referral; accept: boolean } | null>(null);
 
   return (
     <div>
       <PageHeader title={t('requestsTitle')} icon={<Inbox size={22} />} />
       <Tabs className="mb-5" value={tab} onChange={setTab} items={[
         { value: 'bookings', label: t('bookingRequests'), count: bookings.length },
+        { value: 'referrals', label: t('referrals'), count: refsOpen },
         { value: 'ai', label: t('aiEscalations'), count: aiOpen },
         { value: 'chats', label: t('chatEscalations'), count: chatsOpen },
       ]} />
@@ -38,7 +47,7 @@ export function Requests() {
           {bookings.map((a) => (
             <div key={a.id}>
               <ApptRow a={a} showPatient actions={<>
-                <Button size="sm" icon={<Check size={14} />} onClick={() => { setAppointmentStatus(a.id, 'confirmed', user!.id); toast(t('appt_confirmed')); }}>{t('approve')}</Button>
+                <Button size="sm" icon={<Check size={14} />} onClick={() => setApproving(a)}>{t('approveWithEstimate')}</Button>
                 <Button size="sm" variant="secondary" icon={<X size={14} />} onClick={() => { setAppointmentStatus(a.id, 'declined', user!.id); toast(t('appt_declined'), 'info'); }}>{t('decline')}</Button>
               </>} />
               {(a.reason || a.painLevel) && (
@@ -51,6 +60,42 @@ export function Requests() {
             </div>
           ))}
         </Card>
+      )}
+
+      {tab === 'referrals' && (
+        <div className="space-y-3">
+          {refs.length === 0 && <Card><Empty /></Card>}
+          {refs.map((r) => {
+            const p = db.users.find((u) => u.id === r.patientId)!;
+            const from = db.users.find((u) => u.id === r.fromId), to = db.users.find((u) => u.id === r.toId);
+            const canAnswer = r.status === 'pending' && (isAdmin || r.toId === user!.id);
+            return (
+              <Card key={r.id} className={cx('p-5', r.status !== 'pending' && 'opacity-75')}>
+                <div className="flex flex-wrap items-start gap-3">
+                  <Avatar name={p.name} hue={p.avatarHue} size={40} />
+                  <div className="flex-1 min-w-[240px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link to={`/admin/patients/${p.id}`} className="font-semibold hover:text-brand-600">{L(p.name)}</Link>
+                      <Badge tone={r.status === 'pending' ? 'amber' : r.status === 'accepted' ? 'green' : 'slate'}>{t(`ref_${r.status}`)}</Badge>
+                      {r.priority === 'urgent' && <Badge tone="rose"><AlertTriangle size={11} />{t('urgent')}</Badge>}
+                      {r.teeth?.length ? <Badge tone="brand">{t('tooth')} {r.teeth.map((n) => toothLabelSafe(n, lang)).join('، ')}</Badge> : null}
+                      <span className="text-xs text-ink-400">{relTime(r.createdAt, lang)}</span>
+                    </div>
+                    <p className="text-sm text-ink-500 mt-1.5 flex items-center gap-1.5"><Share2 size={13} />{L(from?.name)} <span className="text-ink-300">{lang === 'fa' ? '←' : '→'}</span> <b className="text-ink-700 dark:text-ink-200">{L(to?.name)}</b></p>
+                    <p className="mt-2 text-[15px]">{r.reason}</p>
+                    {r.response && <p className="mt-2 text-sm text-ink-500 border-s-2 border-ink-200 dark:border-ink-700 ps-3">{L(db.users.find((u) => u.id === r.respondedBy)?.name)}: {r.response}</p>}
+                  </div>
+                  {canAnswer && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" icon={<Check size={14} />} onClick={() => setAnswering({ r, accept: true })}>{t('accept')}</Button>
+                      <Button size="sm" variant="secondary" icon={<X size={14} />} onClick={() => setAnswering({ r, accept: false })}>{t('decline')}</Button>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
       )}
 
       {tab === 'ai' && (
@@ -114,6 +159,8 @@ export function Requests() {
       )}
 
       {replying && <ReplyModal ex={replying} onClose={() => setReplying(null)} />}
+      {approving && <EstimateModal a={approving} onClose={() => setApproving(null)} />}
+      {answering && <ReferralAnswer {...answering} onClose={() => setAnswering(null)} />}
     </div>
   );
 }
@@ -127,6 +174,21 @@ function ReplyModal({ ex, onClose }: { ex: AIExchange; onClose: () => void }) {
       footer={<Button disabled={!text.trim()} icon={<Reply size={16} />} onClick={() => { resolveAI(ex.id, user!.id, text.trim()); toast(t('answerSent')); onClose(); }}>{t('send')}</Button>}>
       <p className="text-sm bg-ink-50 dark:bg-ink-800 rounded-2xl p-3 mb-3"><b>{t('question')}:</b> {ex.question}</p>
       <Textarea autoFocus rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('typeMessage')} />
+    </Modal>
+  );
+}
+
+function ReferralAnswer({ r, accept, onClose }: { r: Referral; accept: boolean; onClose: () => void }) {
+  const { user } = useSession();
+  const { t, L } = useT();
+  const to = useDB((db) => db.users.find((u) => u.id === r.toId));
+  const [text, setText] = useState('');
+  return (
+    <Modal open onClose={onClose} title={accept ? t('accept') : t('decline')}
+      footer={<Button variant={accept ? 'primary' : 'danger'} onClick={() => { respondReferral(r.id, accept, user!.id, text.trim() || undefined); toast(accept ? t('ref_accepted') : t('ref_declined')); onClose(); }}>{accept ? t('accept') : t('decline')}</Button>}>
+      {user!.id !== r.toId && <p className="text-xs rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 px-3 py-2 mb-3">{t('onBehalfNote', { name: L(to?.name) })}</p>}
+      <p className="text-sm bg-ink-50 dark:bg-ink-800 rounded-2xl p-3 mb-3">{r.reason}</p>
+      <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('responseMsg')} />
     </Modal>
   );
 }

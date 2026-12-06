@@ -36,6 +36,8 @@ export interface Patient {
   medications: L10n[];
   conditions: L10n[];
   primaryDentistId: string;
+  /** Every dentist currently treating this patient (always includes the primary dentist). */
+  careTeam: string[];
   dentition: 'adult' | 'primary';
   notify: { sms: boolean; email: boolean; push: boolean };
   guardianOf?: string[];
@@ -48,8 +50,10 @@ export type ServiceId =
 export interface Service {
   id: ServiceId;
   name: L10n;
-  duration: number; // minutes
-  price: number; // Toman, consultation / starting price
+  duration: number; // minutes: default slot length, the clinic sets the real one per booking
+  price: number; // Toman: default estimate the clinic can start from
+  /** Consultations can be held by video; treatments are always in person. */
+  video: boolean;
 }
 
 export type ApptStatus = 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'declined' | 'noShow';
@@ -69,6 +73,10 @@ export interface Appointment {
   notes?: L10n;
   createdAt: string;
   rating?: { stars: number; comment?: string; at: string };
+  /** Set by the clinic when it confirms the booking; every treatment differs. */
+  estimate?: { price: number; duration: number; note?: string; byUserId: string; at: string };
+  /** Document currently shown to both sides of a video visit. */
+  sharedDocId?: string;
 }
 
 // ---------- Teeth ----------
@@ -120,6 +128,17 @@ export interface PlanItem {
   done: boolean;
 }
 
+export interface PlanRevision {
+  id: string;
+  at: string;
+  byUserId: string;
+  /** One line per change, e.g. "Crown 46: 12,000,000 → 14,000,000". */
+  changes: L10n[];
+  note?: string;
+  /** The plan as it was right after this change. */
+  snapshot: { title: L10n; items: PlanItem[]; insuranceCover?: number; status: TreatmentPlan['status'] };
+}
+
 export interface TreatmentPlan {
   id: string;
   patientId: string;
@@ -129,8 +148,40 @@ export interface TreatmentPlan {
   status: 'proposed' | 'accepted' | 'inProgress' | 'completed';
   items: PlanItem[];
   acceptedAt?: string;
+  completedAt?: string;
   signature?: string;
   insuranceCover?: number;
+  /** The plan changed in scope or cost after the patient accepted it; the patient must approve again. */
+  changePending?: boolean;
+  revisions: PlanRevision[];
+}
+
+export interface Referral {
+  id: string;
+  patientId: string;
+  fromId: string; // referring dentist (or admin)
+  toId: string; // dentist the patient is referred to
+  reason: string;
+  teeth?: number[];
+  priority: 'routine' | 'urgent';
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: string;
+  respondedAt?: string;
+  response?: string;
+  respondedBy?: string;
+}
+
+/** A mark drawn on a document, usually by the dentist during a video visit. Coordinates are in a 1600×900 box. */
+export interface DocMark {
+  id: string;
+  docId: string;
+  appointmentId?: string;
+  byUserId: string;
+  at: string;
+  kind: 'pen' | 'arrow' | 'circle' | 'text';
+  points: [number, number][];
+  color: string;
+  text?: string;
 }
 
 export type TxMethod = 'card' | 'cash' | 'online' | 'insurance';
@@ -207,7 +258,7 @@ export interface AIExchange {
 
 export type NotifKind =
   | 'booking' | 'bookingUpdate' | 'chat' | 'chatEscalation' | 'aiUnanswered' | 'aiNotHelpful'
-  | 'payment' | 'reminder' | 'recall' | 'aftercare' | 'plan' | 'feedback' | 'document' | 'system';
+  | 'payment' | 'reminder' | 'recall' | 'aftercare' | 'plan' | 'feedback' | 'document' | 'referral' | 'system';
 
 export interface Notification {
   id: string;
@@ -235,6 +286,8 @@ export interface ActivityEntry {
   id: string;
   at: string;
   actorId: string;
+  /** Set when an admin did this while acting as the actor. */
+  adminId?: string;
   action: L10n;
 }
 
@@ -270,5 +323,7 @@ export interface DB {
   notifications: Notification[];
   forms: FormSubmission[];
   activity: ActivityEntry[];
+  referrals: Referral[];
+  marks: DocMark[];
   settings: Settings;
 }

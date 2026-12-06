@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ShieldCheck, Plus, Search, Pencil, Check, Minus } from 'lucide-react';
+import { ShieldCheck, Plus, Search, Pencil, Check, Minus, LogIn } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useDB, uid } from '../../data/store';
 import { saveUser } from '../../data/api';
 import { useSession, useT } from '../../lib/session';
@@ -19,10 +20,16 @@ const MATRIX: { fa: string; en: string; roles: Role[] }[] = [
   { fa: 'امور مالی و صورتحساب', en: 'Billing & invoices', roles: ['receptionist', 'admin'] },
   { fa: 'مدیریت کاربران و نقش‌ها', en: 'Manage users & roles', roles: ['admin'] },
   { fa: 'پایگاه دانش دستیار و تنظیمات', en: 'Assistant knowledge base & settings', roles: ['admin'] },
+  { fa: 'ارجاع بیمار به متخصص', en: 'Refer patients to specialists', roles: ['dentist', 'admin'] },
+  { fa: 'ویرایش طرح درمان خود', en: 'Edit own treatment plans', roles: ['dentist', 'admin'] },
+  { fa: 'تعیین برآورد هزینه و زمان نوبت', en: 'Set booking price & time estimates', roles: ['receptionist', 'dentist', 'admin'] },
+  { fa: 'ورود به جای هر کاربر و تغییر از طرف او', en: 'Act as any user and change data on their behalf', roles: ['admin'] },
 ];
 
 export function UsersAdmin() {
   const { t, L, lang } = useT();
+  const { user: me, actAs } = useSession();
+  const navigate = useNavigate();
   const db = useDB((d) => d);
   const [role, setRole] = useState<Role | 'all'>('all');
   const [q, setQ] = useState('');
@@ -51,6 +58,11 @@ export function UsersAdmin() {
               </span>
               <Badge tone={u.role === 'admin' ? 'rose' : u.role === 'dentist' ? 'brand' : u.role === 'receptionist' ? 'blue' : 'slate'}>{roleLabel(u.role, lang)}</Badge>
               {!u.active && <Badge tone="slate">{t('inactive')}</Badge>}
+              {u.id !== me!.id && u.active && u.role !== 'admin' && (
+                <Button size="sm" variant="ghost" icon={<LogIn size={14} />} title={t('actAs')} onClick={() => { actAs(u.id); navigate(u.role === 'patient' ? '/' : '/admin'); }}>
+                  <span className="hidden sm:inline">{t('actAs')}</span>
+                </Button>
+              )}
               <Button size="sm" variant="ghost" icon={<Pencil size={14} />} onClick={() => setEditing(u)}>{t('edit')}</Button>
             </div>
           ))}

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Check, CalendarPlus, ChevronLeft, ChevronRight, Video, Building2, Sparkles, ImagePlus, CheckCircle2 } from 'lucide-react';
 import { useDB } from '../../data/store';
 import { freeSlots, requestAppointment } from '../../data/api';
 import { usePatientId, useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, Field, PageHeader, Textarea, cx } from '../../components/ui';
-import { addDays, fmtDate, fmtDayNum, fmtMoney, fmtNum, fmtTime, fmtWeekday, startOfDay } from '../../lib/format';
+import { addDays, fmtDate, fmtDayNum, fmtNum, fmtTime, fmtWeekday, startOfDay } from '../../lib/format';
 import type { ApptMode, ServiceId } from '../../data/types';
 
 const SVC_ICON: Partial<Record<ServiceId, string>> = {
@@ -20,7 +20,9 @@ export function Book() {
   const db = useDB((d) => d);
   const [step, setStep] = useState(0);
   const [service, setService] = useState<ServiceId | null>(null);
-  const [dentistId, setDentistId] = useState<string>('any');
+  const [params] = useSearchParams();
+  const wanted = params.get('dentist'); // from "book with this dentist" after a referral
+  const [dentistId, setDentistId] = useState<string>(wanted ?? 'any');
   const [day, setDay] = useState<Date>(() => startOfDay(new Date()));
   const [slot, setSlot] = useState<{ at: Date; dentistId: string } | null>(null);
   const [mode, setMode] = useState<ApptMode>('inPerson');
@@ -29,7 +31,9 @@ export function Book() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const dentists = db.dentists.filter((d) => !service || d.services.includes(service));
+  const team = db.patients.find((p) => p.id === pid)?.careTeam ?? [];
+  const dentists = db.dentists.filter((d) => !service || d.services.includes(service))
+    .sort((a, b) => Number(team.includes(b.id)) - Number(team.includes(a.id)));
   const days = useMemo(() => Array.from({ length: 21 }, (_, i) => addDays(startOfDay(new Date()), i)), []);
   const svc = db.settings.services.find((s) => s.id === service);
 
@@ -82,12 +86,16 @@ export function Book() {
         {step === 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {db.settings.services.map((s) => (
-              <button key={s.id} onClick={() => { setService(s.id); setDentistId('any'); setSlot(null); setStep(1); }}
+              <button key={s.id} onClick={() => {
+                setService(s.id); setSlot(null); setStep(1);
+                if (!s.video) setMode('inPerson');
+                setDentistId(wanted && db.dentists.find((d) => d.id === wanted)?.services.includes(s.id) ? wanted : 'any');
+              }}
                 className={cx('p-4 rounded-3xl text-start ring-1 transition hover:-translate-y-0.5',
                   service === s.id ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-100 dark:ring-ink-800 hover:ring-brand-300')}>
                 <span className="text-2xl">{SVC_ICON[s.id]}</span>
                 <span className="block font-medium text-sm mt-2">{L(s.name)}</span>
-                <span className="block text-[11px] text-ink-500 mt-0.5">{fmtNum(s.duration, lang)} {t('minutes')}</span>
+                {s.video && <span className="inline-flex items-center gap-1 text-[11px] text-brand-600 mt-1"><Video size={11} />{t('videoAvailable')}</span>}
               </button>
             ))}
           </div>
@@ -102,7 +110,8 @@ export function Book() {
               const u = db.users.find((x) => x.id === d.id)!;
               return (
                 <DentistOption key={d.id} selected={dentistId === d.id} onClick={() => { setDentistId(d.id); setSlot(null); setStep(2); }}
-                  icon={<Avatar name={u.name} hue={u.avatarHue} size={48} />} title={L(u.name)} sub={L(d.specialty)} />
+                  icon={<Avatar name={u.name} hue={u.avatarHue} size={48} />} title={L(u.name)} sub={L(d.specialty)}
+                  badge={team.includes(d.id) ? t('yourDentist') : undefined} />
               );
             })}
           </div>
@@ -150,13 +159,14 @@ export function Book() {
               <Field label={t('visitType')}>
                 <div className="grid grid-cols-2 gap-2">
                   {(['inPerson', 'video'] as ApptMode[]).map((m) => (
-                    <button key={m} onClick={() => setMode(m)} className={cx('p-4 rounded-2xl ring-1 text-start transition', mode === m ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-200 dark:ring-ink-700')}>
+                    <button key={m} disabled={m === 'video' && !svc?.video} onClick={() => setMode(m)} className={cx('p-4 rounded-2xl ring-1 text-start transition disabled:opacity-40 disabled:cursor-not-allowed', mode === m ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-200 dark:ring-ink-700')}>
                       {m === 'video' ? <Video size={20} className="text-brand-600" /> : <Building2 size={20} className="text-brand-600" />}
                       <span className="block font-medium text-sm mt-2">{t(m)}</span>
                     </button>
                   ))}
                 </div>
               </Field>
+              {!svc?.video && <p className="text-xs text-ink-500 bg-ink-50 dark:bg-ink-800 rounded-xl p-3">{t('videoConsultOnly')}</p>}
               {mode === 'video' && <p className="text-xs text-ink-500 bg-brand-50/60 dark:bg-ink-800 rounded-xl p-3">{t('videoNote')}</p>}
               <Field label={<>{t('describe')} <span className="text-ink-400">({t('optional')})</span></>}>
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -189,7 +199,7 @@ export function Book() {
             <Summary label={t('time')} value={fmtTime(slot.at.toISOString(), lang)} />
             <Summary label={t('visitType')} value={<Badge tone="brand">{t(mode)}</Badge>} />
             {pain > 0 && <Summary label={t('painLevel')} value={`${fmtNum(pain, lang)}/${fmtNum(10, lang)}`} />}
-            <Summary label={t('consultFee')} value={<>{fmtMoney(svc.price, lang)} <span className="text-xs text-ink-400">{t('priceSample')}</span></>} />
+            <p className="text-sm rounded-2xl bg-brand-50/70 dark:bg-brand-900/20 text-brand-800 dark:text-brand-200 p-3 mt-2">{t('awaitingEstimate')}</p>
             <p className="text-xs text-ink-500 pt-2">{t('cancelWindow', { h: fmtNum(db.settings.cancelWindowHours, lang) })}</p>
           </div>
         )}
@@ -210,12 +220,12 @@ export function Book() {
   );
 }
 
-function DentistOption({ selected, onClick, icon, title, sub }: { selected: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string }) {
+function DentistOption({ selected, onClick, icon, title, sub, badge }: { selected: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string; badge?: string }) {
   return (
     <button onClick={onClick} className={cx('flex items-center gap-3 p-4 rounded-3xl ring-1 text-start transition hover:-translate-y-0.5',
       selected ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-100 dark:ring-ink-800 hover:ring-brand-300')}>
       {icon}
-      <span className="min-w-0"><span className="block font-semibold text-sm">{title}</span><span className="block text-xs text-ink-500 line-clamp-2">{sub}</span></span>
+      <span className="min-w-0"><span className="flex items-center gap-2 font-semibold text-sm">{title}{badge && <Badge tone="brand">{badge}</Badge>}</span><span className="block text-xs text-ink-500 line-clamp-2">{sub}</span></span>
     </button>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Users, Search, AlertTriangle, Phone, ShieldCheck, CalendarClock, FileSignature, ArrowRight, ArrowLeft, MessageSquarePlus, Pill, HeartPulse } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Users, Search, AlertTriangle, Phone, ShieldCheck, CalendarClock, FileSignature, ArrowRight, ArrowLeft, MessageSquarePlus, Pill, HeartPulse, LogIn } from 'lucide-react';
 import { useDB } from '../../data/store';
 import { useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, CardHeader, Empty, Input, PageHeader, Tabs, Toggle } from '../../components/ui';
@@ -9,6 +9,8 @@ import { DentalChart } from '../../components/teeth/DentalChart';
 import { Records } from '../patient/Records';
 import { Plans } from '../patient/Plans';
 import { PatientBilling } from './Billing';
+import { Profile } from '../patient/Profile';
+import { CareTeamCard } from '../../components/CareTeam';
 import { ageFrom, fmtDate, fmtMoney, normalizeText, toDigits } from '../../lib/format';
 
 export function PatientsList() {
@@ -24,8 +26,8 @@ export function PatientsList() {
     const next = visits.filter((a) => ['confirmed', 'requested'].includes(a.status) && new Date(a.start).getTime() > Date.now()).sort((a, b) => a.start.localeCompare(b.start))[0];
     const balance = db.installments.filter((i) => i.patientId === p.id && i.status !== 'paid').reduce((s, i) => s + i.amount, 0);
     return { p, u, last, next, balance };
-  }).filter((r) => r.u && (!onlyMine || r.p.primaryDentistId === user!.id))
-    .filter((r) => !q || normalizeText(r.u.name.fa + ' ' + r.u.name.en + ' ' + r.u.phone.replace(/\s/g, '')).includes(normalizeText(q).replace(/\s/g, '') ) || normalizeText(r.u.name.fa + ' ' + r.u.name.en).includes(normalizeText(q))),
+  }).filter((r) => r.u && (!onlyMine || r.p.careTeam.includes(user!.id)))
+    .filter((r) => !q || normalizeText(r.u.name.fa + ' ' + r.u.name.en).includes(normalizeText(q)) || r.u.phone.replace(/\s/g, '').includes(q.replace(/\s/g, ''))),
   [db, q, onlyMine, user]);
 
   return (
@@ -41,7 +43,7 @@ export function PatientsList() {
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="text-ink-500 text-xs border-b border-ink-100 dark:border-ink-800">
-            <th className="text-start font-medium p-4">{t('patient')}</th><th className="text-start font-medium p-4">{t('primaryDentist')}</th>
+            <th className="text-start font-medium p-4">{t('patient')}</th><th className="text-start font-medium p-4">{t('careTeam')}</th>
             <th className="text-start font-medium p-4">{t('lastVisit')}</th><th className="text-start font-medium p-4">{t('nextAppt')}</th><th className="text-start font-medium p-4">{t('balanceDue')}</th>
           </tr></thead>
           <tbody className="divide-y divide-ink-100 dark:divide-ink-800">
@@ -55,7 +57,12 @@ export function PatientsList() {
                     {p.allergies.length > 0 && <AlertTriangle size={14} className="text-rose-500" aria-label={t('allergies')} />}
                   </Link>
                 </td>
-                <td className="p-4 text-ink-600 dark:text-ink-300">{L(db.users.find((x) => x.id === p.primaryDentistId)?.name)}</td>
+                <td className="p-4">
+                  <span className="flex -space-x-2 rtl:space-x-reverse">
+                    {p.careTeam.slice(0, 4).map((id) => { const d = db.users.find((x) => x.id === id); return d ? <span key={id} title={L(d.name)}><Avatar name={d.name} hue={d.avatarHue} size={28} className="ring-2 ring-white dark:ring-ink-900" /></span> : null; })}
+                    {p.careTeam.length > 4 && <span className="h-7 w-7 rounded-full grid place-items-center text-[10px] bg-ink-100 dark:bg-ink-800 ring-2 ring-white dark:ring-ink-900">+{toDigits(p.careTeam.length - 4, lang)}</span>}
+                  </span>
+                </td>
                 <td className="p-4 text-ink-500 whitespace-nowrap">{last ? fmtDate(last.start, lang) : '—'}</td>
                 <td className="p-4 whitespace-nowrap">{next ? <Badge tone={next.status === 'requested' ? 'amber' : 'brand'}>{fmtDate(next.start, lang)}</Badge> : '—'}</td>
                 <td className="p-4 tabular-nums whitespace-nowrap">{balance ? <span className="font-semibold text-amber-700 dark:text-amber-300">{fmtMoney(balance, lang)}</span> : '—'}</td>
@@ -70,10 +77,11 @@ export function PatientsList() {
 
 export function PatientDetail() {
   const { id } = useParams();
-  const { user } = useSession();
+  const { user, actAs } = useSession();
   const { t, L, lang } = useT();
   const db = useDB((d) => d);
-  const [tab, setTab] = useState<'overview' | 'chart' | 'records' | 'plans' | 'billing'>('overview');
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<'overview' | 'chart' | 'records' | 'plans' | 'billing' | 'profile'>('overview');
   const u = db.users.find((x) => x.id === id);
   const p = db.patients.find((x) => x.id === id);
   if (!u || !p) return <Card><Empty /></Card>;
@@ -83,7 +91,8 @@ export function PatientDetail() {
   const forms = db.forms.filter((f) => f.patientId === p.id).sort((a, b) => b.at.localeCompare(a.at));
   const guardian = db.patients.find((x) => x.guardianOf?.includes(p.id));
   const canBill = user!.role !== 'dentist';
-  const canEditChart = user!.role === 'dentist' || user!.role === 'admin';
+  const canEditChart = user!.role === 'admin' || (user!.role === 'dentist' && p.careTeam.includes(user!.id));
+  const canEditProfile = user!.role === 'admin' || user!.role === 'receptionist';
 
   return (
     <div>
@@ -93,19 +102,23 @@ export function PatientDetail() {
           <Avatar name={u.name} hue={u.avatarHue} size={64} className="shadow-glow" />
           <div className="flex-1 min-w-[200px]">
             <h1 className="text-xl font-bold">{L(u.name)}</h1>
-            <p className="text-sm text-ink-500 mt-0.5">{toDigits(ageFrom(p.birthDate), lang)} {t('years')} · <span dir="ltr">{toDigits(u.phone, lang)}</span> · {t('primaryDentist')}: {L(db.users.find((x) => x.id === p.primaryDentistId)?.name)}</p>
+            <p className="text-sm text-ink-500 mt-0.5">{toDigits(ageFrom(p.birthDate), lang)} {t('years')} · <span dir="ltr">{toDigits(u.phone, lang)}</span> · {t('primaryDentist')}: {L(db.users.find((x) => x.id === p.primaryDentistId)?.name)}{p.careTeam.length > 1 && <> · {t('careTeam')}: {toDigits(p.careTeam.length, lang)}</>}</p>
             {guardian && <p className="text-xs text-ink-500 mt-1">{t('family')}: {L(db.users.find((x) => x.id === guardian.id)?.name)}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             {p.allergies.map((a, i) => <Badge key={i} tone="rose"><AlertTriangle size={11} />{L(a)}</Badge>)}
             {p.conditions.map((a, i) => <Badge key={i} tone="amber">{L(a)}</Badge>)}
           </div>
-          <Link to="/admin/inbox"><Button variant="secondary" size="sm" icon={<MessageSquarePlus size={14} />}>{t('nav_inbox')}</Button></Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/inbox"><Button variant="secondary" size="sm" icon={<MessageSquarePlus size={14} />}>{t('nav_inbox')}</Button></Link>
+            {user!.role === 'admin' && <Button variant="soft" size="sm" icon={<LogIn size={14} />} onClick={() => { actAs(p.id); navigate('/'); }}>{t('openPortalAs')}</Button>}
+          </div>
         </div>
       </Card>
       <Tabs className="mb-5" value={tab} onChange={setTab} items={[
         { value: 'overview', label: t('overview') }, { value: 'chart', label: t('openChart') }, { value: 'records', label: t('nav_records') },
         { value: 'plans', label: t('nav_plans') }, ...(canBill ? [{ value: 'billing' as const, label: t('nav_billing') }] : []),
+        ...(canEditProfile ? [{ value: 'profile' as const, label: t('editProfile') }] : []),
       ]} />
 
       {tab === 'overview' && (
@@ -118,6 +131,7 @@ export function PatientDetail() {
             </div>
           </Card>
           <div className="space-y-5">
+            <CareTeamCard patientId={p.id} staff />
             <Card>
               <CardHeader title={t('medical')} icon={<HeartPulse size={16} />} />
               <dl className="px-5 pb-5 space-y-3 text-sm">
@@ -148,6 +162,7 @@ export function PatientDetail() {
       {tab === 'records' && <Records patientId={p.id} staffView />}
       {tab === 'plans' && <Plans patientId={p.id} staffView />}
       {tab === 'billing' && canBill && <PatientBilling patientId={p.id} />}
+      {tab === 'profile' && canEditProfile && <Profile key={p.id} patientId={p.id} staffView />}
     </div>
   );
 }

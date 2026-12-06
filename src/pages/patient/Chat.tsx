@@ -40,7 +40,7 @@ export function PatientChat() {
           {channel === 'dentist' && (
             <Field label={t('dentist')}>
               <Select value={dentistId} onChange={(e) => setDentistId(e.target.value)}>
-                {db.dentists.map((d) => <option key={d.id} value={d.id}>{L(db.users.find((u) => u.id === d.id)?.name)}</option>)}
+                {db.dentists.filter((d) => !patient?.careTeam.length || patient.careTeam.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{L(db.users.find((u) => u.id === d.id)?.name)}</option>)}
               </Select>
             </Field>
           )}

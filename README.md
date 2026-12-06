@@ -6,28 +6,35 @@ The full brief is in [`docs/BRIEF.md`](docs/BRIEF.md). Clinic content used for t
 
 ## Try it
 
-On the login screen, pick a role:
+Patients and staff sign in on separate pages:
+
+- **Patients:** the portal's home address (`#/`). Enter a mobile number and the one-time code. The demo shows the code on screen; the live portal sends it by SMS.
+- **Staff:** `#/staff`. Username (mobile number, email or English surname) and password. Every demo staff account uses the password `demo1234`.
+
+Both pages also list the demo accounts for one-click sign-in:
 
 | Persona | Role | What to look at |
 |---|---|---|
 | نیلوفر صادقی | Patient | Dental chart with time travel, X-rays, treatment plan, video visit, AI assistant |
 | آرش کاظمی | Patient (guardian) | Family account (son Sina, baby teeth), overdue payment |
-| مریم توکلی | Admin | Dashboard, requests inbox, users, knowledge base, settings, activity log |
+| مریم توکلی | Admin | Everything staff can do, plus **Act as**: open the portal as any patient or staff member and change data on their behalf (changes are logged under the admin) |
 | سارا کریمی | Receptionist | Booking approvals, chats, billing |
-| دکتر محمد محمدی | Dentist | Own schedule and patients, editable dental chart |
+| دکتر محمد محمدی | Dentist | Own schedule and care-team patients, dental chart, editing own treatment plans, referrals (one waiting for him) |
 
 Open the portal in two browser tabs, as a patient in one and as staff in the other: bookings, messages and notifications sync between tabs live. Use **Reset demo data** in the user menu to start over.
 
 ## What's in it
 
 **For patients**
-- Booking: consultations in person or by video, with free slots.
+- Booking: choose a service, a dentist (the patient's care team comes first) and a free slot. Only consultations can be held by video; treatments are in person. Staff set the estimated price and duration of each visit when they approve it.
 - Appointments and reminders: calendar view, calendar download (.ics), reschedule or cancel, ratings.
 - Clinic chat: attachments and read receipts.
 - AI assistant: answers only from the clinic's website content. If it can't answer, the question goes to staff.
 - Interactive dental chart: anatomical 2D teeth, front and arch views, FDI or Universal numbering, adult and baby teeth, surfaces, and a time-travel slider.
 - X-rays and documents viewer.
-- Treatment plans with cost estimates and an e-signature.
+- Treatment plans with cost estimates and an e-signature. Every change to a plan is kept in its history, and earlier versions can be opened. If the dentist changes the work or the cost after the patient accepted, the patient approves the change with a new signature.
+- Care team: a patient can see several dentists. The profile lists them, with referrals between them.
+- Video visits: the patient's X-rays and documents can be put on screen during the call by either side, and new photos uploaded. The dentist marks them up (pen, arrow, circle, text) and the patient sees every mark live; the marks stay on the document in Records afterwards.
 - Payments: transactions, installments, simulated checkout and receipts.
 - Medical history and consent forms.
 - Aftercare instructions from the website.
@@ -35,9 +42,9 @@ Open the portal in two browser tabs, as a patient in one and as staff in the oth
 
 **For the clinic**
 - Dashboard.
-- Requests inbox: booking approvals, unanswered or "not helpful" AI questions, and chats with no reply after 2 hours.
-- Calendar: day, week and month views.
-- Patient records, with charting for dentists.
+- Requests inbox: booking approvals with a price and time estimate, referrals to accept or decline, unanswered or "not helpful" AI questions, and chats with no reply after 2 hours.
+- Calendar: day, week and month views; staff can book a visit for a patient with its estimate.
+- Patient records, with charting for dentists. Treatment plans: the plan's dentist (or an admin) creates, edits and marks it complete. Care team and referrals to another dentist. Profile editing for reception and admin.
 - Team inbox.
 - Billing: payments, invoices and CSV export.
 - Users and roles.

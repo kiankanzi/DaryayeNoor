@@ -45,7 +45,7 @@ export function StaffDashboard() {
         <Link to="/admin/requests"><Stat label={t('pendingRequests')} value={fmtNum(pendingBookings + aiOpen + chatsLate, lang)} icon={<Inbox size={18} />} tone="amber"
           sub={`${fmtNum(pendingBookings, lang)} ${t('bookingRequests')} · ${fmtNum(aiOpen + chatsLate, lang)} ${t('unanswered')}`} /></Link>
         {isDentist
-          ? <Stat label={t('myPatients')} value={fmtNum(db.patients.filter((p) => p.primaryDentistId === user!.id).length, lang)} icon={<Wallet size={18} />} tone="blue" />
+          ? <Stat label={t('myPatients')} value={fmtNum(db.patients.filter((p) => p.careTeam.includes(user!.id)).length, lang)} icon={<Wallet size={18} />} tone="blue" />
           : <Stat label={t('revenueMonth')} value={fmtMoneyShort(revenue, lang)} icon={<Wallet size={18} />} tone="green" sub={`${t('outstanding')}: ${fmtMoneyShort(outstanding, lang)}`} />}
         <Stat label={t('avgRating')} value={rated.length ? fmtNum(Math.round(avg * 10) / 10, lang) + ' / ' + fmtNum(5, lang) : '—'} icon={<Star size={18} />} tone="rose" sub={`${fmtNum(rated.length, lang)} ${notifKindLabel('feedback', lang)}`} />
       </div>

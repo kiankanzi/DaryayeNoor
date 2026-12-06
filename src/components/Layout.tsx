@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ShieldAlert,
   Home, CalendarPlus, CalendarClock, MessagesSquare, Sparkles, Smile, ScanLine, ClipboardList, Wallet, FileSignature,
   HeartPulse, UserRound, Bell, Moon, Sun, LogOut, RotateCcw, LayoutDashboard, Inbox, CalendarDays, Users, Receipt,
   ShieldCheck, BookOpen, Settings, History, Menu, X, ChevronDown, Languages, Users2,
@@ -32,7 +33,8 @@ export function Logo({ compact }: { compact?: boolean }) {
 type NavItem = { to: string; key: TKey; icon: ReactNode; roles: Role[]; badge?: number; group: TKey };
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { user, subjectId, setSubjectId } = useSession();
+  const { user, subjectId, setSubjectId, admin, stopActing } = useSession();
+  const navigate = useNavigate();
   const { t, L } = useT();
   const loc = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -49,7 +51,8 @@ export function Layout({ children }: { children: ReactNode }) {
     }).length;
     const requests = db.appointments.filter((a) => a.status === 'requested' && (user.role !== 'dentist' || a.dentistId === user.id)).length
       + db.ai.filter((a) => !a.answered && !a.resolvedBy).length + db.ai.filter((a) => a.feedback === 'down' && !a.resolvedBy).length
-      + db.threads.filter((th) => th.escalatedAt && th.status === 'open').length;
+      + db.threads.filter((th) => th.escalatedAt && th.status === 'open').length
+      + db.referrals.filter((r) => r.status === 'pending' && (user.role === 'admin' || r.toId === user.id)).length;
     return { unread, requests, staffNotif: 0 };
   });
 
@@ -126,6 +129,13 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="lg:ps-72">
+        {admin && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 lg:px-8 py-2 bg-amber-400 text-amber-950 text-sm">
+            <ShieldAlert size={16} className="shrink-0" />
+            <span className="flex-1 min-w-0">{t('actingAs', { name: L(user.name) })}</span>
+            <button onClick={() => { stopActing(); navigate('/admin/users'); }} className="font-semibold underline underline-offset-2">{t('backToAdmin')}</button>
+          </div>
+        )}
         <header className="sticky top-0 z-30 h-16 lg:h-20 flex items-center gap-3 px-4 lg:px-8 bg-white/60 dark:bg-ink-950/60 backdrop-blur-xl border-b border-ink-100/60 dark:border-ink-800/60">
           <button className="lg:hidden p-2 -ms-2 rounded-xl hover:bg-ink-100 dark:hover:bg-ink-800" onClick={() => setMobileOpen(true)} aria-label="menu"><Menu size={22} /></button>
           <div className="lg:hidden"><Logo compact /></div>
@@ -262,7 +272,9 @@ function NotificationBell() {
 }
 
 function UserMenu() {
-  const { user, logout, setSubjectId, subjectId } = useSession();
+  const { user, logout, setSubjectId, subjectId, admin, stopActing } = useSession();
+  // After signing out, staff go back to the staff sign-in page, patients to the patient one.
+  const home = (admin ?? user)!.role === 'patient' ? '/' : '/staff';
   const { t, L, lang } = useT();
   const nav = useNavigate();
   const { open, setOpen, ref } = usePopover();
@@ -291,9 +303,10 @@ function UserMenu() {
               ))}
             </div>
           )}
-          <button onClick={() => { logout(); nav('/'); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm hover:bg-ink-50 dark:hover:bg-ink-800"><RotateCcw size={16} className="rotate-180" /> {t('switchUser')}</button>
-          <button onClick={() => { if (confirm(t('resetConfirm'))) { resetDemo(); logout(); nav('/'); } }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm hover:bg-ink-50 dark:hover:bg-ink-800"><RotateCcw size={16} /> {t('resetDemo')}</button>
-          <button onClick={() => { logout(); nav('/'); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20"><LogOut size={16} /> {t('logout')}</button>
+          {admin && <button onClick={() => { stopActing(); setOpen(false); nav('/admin/users'); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/20"><ShieldAlert size={16} /> {t('backToAdmin')}</button>}
+          <button onClick={() => { logout(); nav(home); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm hover:bg-ink-50 dark:hover:bg-ink-800"><RotateCcw size={16} className="rotate-180" /> {t('switchUser')}</button>
+          <button onClick={() => { if (confirm(t('resetConfirm'))) { resetDemo(); logout(); nav(home); } }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm hover:bg-ink-50 dark:hover:bg-ink-800"><RotateCcw size={16} /> {t('resetDemo')}</button>
+          <button onClick={() => { logout(); nav(home); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20"><LogOut size={16} /> {t('logout')}</button>
         </div>
       )}
     </div>

@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, Video, CheckCircle2, XCircle, UserX, Check } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Video, CheckCircle2, XCircle, UserX, Check, Plus, Wallet, Pencil } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { setAppointmentStatus } from '../../data/api';
+import { bookForPatient, setAppointmentStatus } from '../../data/api';
+import { DURATIONS, EstimateModal } from '../../components/EstimateModal';
 import { useSession, useT } from '../../lib/session';
-import { Avatar, Badge, Button, Card, Modal, PageHeader, Select, Tabs, cx, toast } from '../../components/ui';
+import { Avatar, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, cx, toast } from '../../components/ui';
 import { MonthCalendar } from '../patient/Appointments';
 import { apptTone, JoinButton, serviceName } from '../../components/appointments';
-import { addDays, fmtDate, fmtDayNum, fmtTime, fmtWeekday, sameDay, startOfDay, toDigits } from '../../lib/format';
+import { addDays, fmtDate, fmtDayNum, fmtMoney, fmtNum, fmtTime, fmtWeekday, sameDay, startOfDay, toDigits } from '../../lib/format';
 import { apptStatusLabel } from '../../lib/i18n';
-import type { Appointment } from '../../data/types';
+import type { Appointment, ApptMode, ServiceId } from '../../data/types';
 
 const H0 = 9, H1 = 20, ROW = 56; // px per hour
 
@@ -21,6 +22,7 @@ export function ClinicCalendar() {
   const [dentist, setDentist] = useState(user!.role === 'dentist' ? user!.id : 'all');
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
   const [open, setOpen] = useState<Appointment | null>(null);
+  const [creating, setCreating] = useState(false);
   const appts = db.appointments.filter((a) => (dentist === 'all' || a.dentistId === dentist) && !['cancelled', 'declined'].includes(a.status));
   // Week starts Saturday (Iranian week)
   const weekStart = addDays(anchor, -((anchor.getDay() + 1) % 7));
@@ -31,7 +33,7 @@ export function ClinicCalendar() {
 
   return (
     <div>
-      <PageHeader title={t('calendarTitle')} icon={<CalendarDays size={22} />} />
+      <PageHeader title={t('calendarTitle')} icon={<CalendarDays size={22} />} action={<Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>{t('newAppointment')}</Button>} />
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <Tabs value={mode} onChange={setMode} items={[{ value: 'day', label: t('day') }, { value: 'week', label: t('week') }, { value: 'month', label: t('calendarView') }]} />
         <Select value={dentist} onChange={(e) => setDentist(e.target.value)} className="!w-auto">
@@ -94,6 +96,7 @@ export function ClinicCalendar() {
         </Card>
       )}
       {open && <ApptModal a={db.appointments.find((x) => x.id === open.id)!} onClose={() => setOpen(null)} />}
+      {creating && <NewApptModal onClose={() => setCreating(false)} defaultDentist={dentist === 'all' ? undefined : dentist} />}
     </div>
   );
 }
@@ -105,11 +108,14 @@ function ApptModal({ a, onClose }: { a: Appointment; onClose: () => void }) {
   const p = db.users.find((u) => u.id === a.patientId)!;
   const d = db.users.find((u) => u.id === a.dentistId)!;
   const act = (s: Appointment['status']) => { setAppointmentStatus(a.id, s, user!.id); toast(apptStatusLabel(s, lang)); onClose(); };
+  const [estimating, setEstimating] = useState(false);
+  if (estimating) return <EstimateModal a={a} onClose={() => setEstimating(false)} onDone={onClose} />;
   const future = new Date(a.start).getTime() > Date.now();
   return (
     <Modal open onClose={onClose} title={L(serviceName(db, a.service))}
       footer={<div className="flex flex-wrap gap-2 justify-end">
-        {a.status === 'requested' && <><Button icon={<Check size={16} />} onClick={() => act('confirmed')}>{t('approve')}</Button><Button variant="secondary" onClick={() => act('declined')}>{t('decline')}</Button></>}
+        {a.status === 'requested' && <><Button icon={<Check size={16} />} onClick={() => setEstimating(true)}>{t('approveWithEstimate')}</Button><Button variant="secondary" onClick={() => act('declined')}>{t('decline')}</Button></>}
+        {a.status === 'confirmed' && <Button variant="secondary" icon={<Pencil size={16} />} onClick={() => setEstimating(true)}>{t('editEstimate')}</Button>}
         {a.status === 'confirmed' && !future && <><Button icon={<CheckCircle2 size={16} />} onClick={() => act('completed')}>{t('appt_completed')}</Button><Button variant="secondary" icon={<UserX size={16} />} onClick={() => act('noShow')}>{t('appt_noShow')}</Button></>}
         {['requested', 'confirmed'].includes(a.status) && <Button variant="danger" icon={<XCircle size={16} />} onClick={() => act('cancelled')}>{t('cancelAppt')}</Button>}
       </div>}>
@@ -125,9 +131,70 @@ function ApptModal({ a, onClose }: { a: Appointment; onClose: () => void }) {
           <div><dt className="text-ink-500 text-xs">{t('dentist')}</dt><dd className="font-medium">{L(d.name)}</dd></div>
           <div><dt className="text-ink-500 text-xs">{t('visitType')}</dt><dd className="font-medium">{a.mode === 'video' ? t('video') : t('inPerson')}</dd></div>
         </dl>
+        {a.estimate && (
+          <p className="text-sm rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-200 p-3 flex items-center gap-2">
+            <Wallet size={16} />{t('estimate')}: <b>{fmtMoney(a.estimate.price, lang)}</b> · {fmtNum(a.estimate.duration, lang)} {t('minutes')}{a.estimate.note && ` — ${a.estimate.note}`}
+          </p>
+        )}
         {a.reason && <p className="text-sm bg-ink-50 dark:bg-ink-800 rounded-2xl p-3">{a.reason}</p>}
         {!!a.painLevel && <Badge tone={a.painLevel >= 7 ? 'rose' : 'amber'}>{t('painLevel')}: {toDigits(a.painLevel, lang)}/{toDigits(10, lang)}</Badge>}
         <JoinButton a={a} />
+      </div>
+    </Modal>
+  );
+}
+
+/** Staff book on a patient's behalf (phone, front desk). The booking is confirmed with its estimate. */
+function NewApptModal({ onClose, defaultDentist }: { onClose: () => void; defaultDentist?: string }) {
+  const { user } = useSession();
+  const { t, L, lang } = useT();
+  const db = useDB((d) => d);
+  const patients = db.users.filter((u) => u.role === 'patient' && u.active);
+  const [pid, setPid] = useState(patients[0]?.id ?? '');
+  const team = db.patients.find((p) => p.id === pid)?.careTeam ?? [];
+  const [dentistId, setDentistId] = useState(defaultDentist ?? (user!.role === 'dentist' ? user!.id : db.dentists[0].id));
+  const dentist = db.dentists.find((d) => d.id === dentistId)!;
+  const [service, setService] = useState<ServiceId>(dentist.services[0]);
+  const svc = db.settings.services.find((s) => s.id === service)!;
+  const [date, setDate] = useState(addDays(new Date(), 1).toISOString().slice(0, 10));
+  const [time, setTime] = useState('10:00');
+  const [mode, setMode] = useState<ApptMode>('inPerson');
+  const [price, setPrice] = useState(svc.price);
+  const [duration, setDuration] = useState(svc.duration);
+  const [note, setNote] = useState('');
+  const pickService = (id: ServiceId) => {
+    const s = db.settings.services.find((x) => x.id === id)!;
+    setService(id); setPrice(s.price); setDuration(s.duration); if (!s.video) setMode('inPerson');
+  };
+  const save = () => {
+    bookForPatient({ patientId: pid, dentistId, service, start: new Date(`${date}T${time}`).toISOString(), mode, estimate: { price, duration, note: note.trim() || undefined }, byUserId: user!.id });
+    toast(t('appt_confirmed')); onClose();
+  };
+  return (
+    <Modal open onClose={onClose} wide title={t('newAppointment')} footer={<Button disabled={!pid || price <= 0} icon={<Check size={16} />} onClick={save}>{t('confirm')}</Button>}>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Field label={t('patient')}><Select value={pid} onChange={(e) => setPid(e.target.value)}>{patients.map((p) => <option key={p.id} value={p.id}>{L(p.name)}</option>)}</Select></Field>
+        <Field label={t('dentist')}>
+          <Select value={dentistId} onChange={(e) => { const d = db.dentists.find((x) => x.id === e.target.value)!; setDentistId(d.id); if (!d.services.includes(service)) pickService(d.services[0]); }}>
+            {db.dentists.map((d) => <option key={d.id} value={d.id}>{L(db.users.find((u) => u.id === d.id)?.name)}{team.includes(d.id) ? ` · ${t('careTeam')}` : ''}</option>)}
+          </Select>
+        </Field>
+        <Field label={t('stepReason')}>
+          <Select value={service} onChange={(e) => pickService(e.target.value as ServiceId)}>
+            {db.settings.services.filter((s) => dentist.services.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{L(s.name)}</option>)}
+          </Select>
+        </Field>
+        <Field label={t('visitType')}>
+          <Select value={mode} onChange={(e) => setMode(e.target.value as ApptMode)}>
+            <option value="inPerson">{t('inPerson')}</option>
+            <option value="video" disabled={!svc.video}>{t('video')}{!svc.video ? ` — ${t('videoConsultOnly').split(/[;؛]/)[0]}` : ''}</option>
+          </Select>
+        </Field>
+        <Field label={t('date')} hint={fmtDate(date, lang, 'long')}><Input type="date" dir="ltr" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={t('time')}><Input type="time" dir="ltr" step={900} value={time} onChange={(e) => setTime(e.target.value)} /></Field>
+        <Field label={t('estPrice')} hint={fmtMoney(price, lang)}><Input type="number" dir="ltr" min={0} step={100000} value={price || ''} onChange={(e) => setPrice(Number(e.target.value))} /></Field>
+        <Field label={t('estDuration')}><Select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>{DURATIONS.map((m) => <option key={m} value={m}>{fmtNum(m, lang)} {t('minutes')}</option>)}</Select></Field>
+        <div className="sm:col-span-2"><Field label={<>{t('estNote')} <span className="text-ink-400">({t('optional')})</span></>}><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field></div>
       </div>
     </Modal>
   );
