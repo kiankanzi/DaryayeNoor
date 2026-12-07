@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, Clock, CreditCard, Lock, MapPin, Video, Wallet } from 'lucide-react';
+import { CalendarPlus, Clock, CreditCard, Lock, MapPin, MessageSquareText, Phone, Video, Wallet, MessagesSquare, ScanLine, Paperclip } from 'lucide-react';
+import { DocStage } from './AnnotatedDoc';
 import type { Appointment, DB } from '../data/types';
 import { useDB } from '../data/store';
 import { useSession, useT } from '../lib/session';
-import { payConsultation } from '../data/api';
-import { apptStatusLabel } from '../lib/i18n';
+import { consultChatWindow, isOnline, payConsultation } from '../data/api';
+import { apptStatusLabel, modeLabel } from '../lib/i18n';
 import { download, fmtDate, fmtMoney, fmtNum, fmtTime, toDigits } from '../lib/format';
 import { Avatar, Badge, Button, Modal, cx, toast } from './ui';
 
@@ -16,9 +17,12 @@ export function serviceName(db: DB, id: string) {
   return db.settings.services.find((s) => s.id === id)?.name;
 }
 
-/** A video visit can be joined from 10 minutes before until the end. Demo: also allowed any time today. */
+export const ModeIcon = ({ mode, size = 11 }: { mode: Appointment['mode']; size?: number }) =>
+  mode === 'phone' ? <Phone size={size} /> : mode === 'chat' ? <MessageSquareText size={size} /> : mode === 'video' ? <Video size={size} /> : <MapPin size={size} />;
+
+/** An online consultation (video, phone or chat) can be opened from 10 minutes before until the end. */
 export function canJoin(a: Appointment) {
-  if (a.mode !== 'video' || a.status !== 'confirmed') return false;
+  if (!isOnline(a.mode) || a.status !== 'confirmed') return false;
   const start = new Date(a.start).getTime();
   return Date.now() > start - 10 * 60_000 && Date.now() < start + a.duration * 60_000;
 }
@@ -46,7 +50,7 @@ export function ApptRow({ a, showPatient, actions, compact }: { a: Appointment; 
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-ink-900 dark:text-ink-50">{L(svc)}</span>
           <Badge tone={apptTone(a.status)}>{apptStatusLabel(a.status, lang)}</Badge>
-          {a.mode === 'video' && <Badge tone="brand"><Video size={11} />{t('video')}</Badge>}
+          {isOnline(a.mode) && <Badge tone="brand"><ModeIcon mode={a.mode} />{modeLabel(a.mode, lang)}</Badge>}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-ink-500">
           <span className="inline-flex items-center gap-1"><Clock size={12} />{fmtTime(a.start, lang)} · {a.duration} {t('minutes')}</span>
@@ -59,7 +63,7 @@ export function ApptRow({ a, showPatient, actions, compact }: { a: Appointment; 
             {a.estimate.note && <span className="text-emerald-700/80 dark:text-emerald-300/80">— {a.estimate.note}</span>}
           </div>
         )}
-        {!compact && a.status === 'requested' && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{a.mode === 'video' ? t('waitingDentist', { name: L(db.users.find((u) => u.id === a.dentistId)?.name) }) : t('pendingEstimate')}</p>}
+        {!compact && a.status === 'requested' && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{isOnline(a.mode) ? t('waitingDentist', { name: L(db.users.find((u) => u.id === a.dentistId)?.name) }) : t('pendingEstimate')}</p>}
         {!compact && a.status === 'awaitingPayment' && a.payment && (
           <div className="mt-1.5 inline-flex flex-wrap items-center gap-x-2 text-xs rounded-lg bg-sky-50 dark:bg-sky-900/20 text-sky-800 dark:text-sky-200 px-2 py-1">
             <CreditCard size={12} /><b>{fmtMoney(a.payment.amount, lang)}</b><span>· {t('payBy', { when: `${fmtDate(a.payment.dueBy, lang)} ${fmtTime(a.payment.dueBy, lang)}` })}</span>
@@ -74,11 +78,26 @@ export function ApptRow({ a, showPatient, actions, compact }: { a: Appointment; 
 
 export function JoinButton({ a }: { a: Appointment }) {
   const { t } = useT();
-  if (a.mode !== 'video' || a.status !== 'confirmed' || new Date(a.start).getTime() + a.duration * 60000 < Date.now()) return null;
+  if (!isOnline(a.mode) || a.status !== 'confirmed' || new Date(a.start).getTime() + a.duration * 60000 < Date.now()) return null;
   const ok = canJoin(a);
   return (
-    <Link to={`/video/${a.id}`} title={ok ? undefined : t('joinSoon')}>
-      <Button size="sm" variant={ok ? 'primary' : 'soft'} icon={<Video size={14} />}>{t('joinCall')}</Button>
+    <Link to={`/consult/${a.id}`} title={ok ? undefined : t('joinSoon')}>
+      <Button size="sm" variant={ok ? 'primary' : 'soft'} icon={<ModeIcon mode={a.mode} size={14} />}>{a.mode === 'video' ? t('joinCall') : a.mode === 'chat' ? t('openChat') : t('openConsult')}</Button>
+    </Link>
+  );
+}
+
+/** After an online consultation, the patient and dentist can keep chatting for a set time. */
+export function FollowUpButton({ a, staff }: { a: Appointment; staff?: boolean }) {
+  const { t, lang } = useT();
+  const db = useDB((d) => d);
+  if (!isOnline(a.mode) || a.status !== 'completed' || !a.threadId) return null;
+  const w = consultChatWindow(db, a);
+  if (Date.now() >= w.closes) return null;
+  const until = `${fmtDate(new Date(w.closes).toISOString(), lang, 'short')} ${fmtTime(new Date(w.closes).toISOString(), lang)}`;
+  return (
+    <Link to={staff ? `/admin/inbox?thread=${a.threadId}` : `/chat?thread=${a.threadId}`} title={t('chatOpenUntil', { when: until })}>
+      <Button size="sm" variant="soft" icon={<MessagesSquare size={14} />}>{t('followUpChat')}</Button>
     </Link>
   );
 }
@@ -122,12 +141,37 @@ function PayModal({ a, onClose }: { a: Appointment; onClose: () => void }) {
     <Modal open onClose={onClose} title={t('payTitle')}
       footer={<Button disabled={busy} icon={<Lock size={15} />} onClick={pay}>{busy ? '…' : `${t('goToGateway')} · ${fmtMoney(a.payment!.amount, lang)}`}</Button>}>
       <div className="rounded-2xl bg-ink-50 dark:bg-ink-800 p-4 text-sm space-y-1">
-        <p className="font-semibold">{L(serviceName(db, a.service))} · <span className="inline-flex items-center gap-1"><Video size={13} />{t('video')}</span></p>
+        <p className="font-semibold">{L(serviceName(db, a.service))} · <span className="inline-flex items-center gap-1"><ModeIcon mode={a.mode} size={13} />{modeLabel(a.mode, lang)}</span></p>
         <p className="text-ink-500">{L(dentist?.name)} · {fmtDate(a.start, lang, 'long')} · {fmtTime(a.start, lang)}</p>
         <p className="text-2xl font-bold pt-2">{fmtMoney(a.payment!.amount, lang)}</p>
         <p className="text-xs text-sky-700 dark:text-sky-300">{t('payBy', { when: `${fmtDate(a.payment!.dueBy, lang)} ${fmtTime(a.payment!.dueBy, lang)}` })}</p>
       </div>
       <p className="text-xs text-ink-500 mt-4 leading-relaxed flex gap-2"><Lock size={14} className="shrink-0 mt-0.5" />{t('payGatewayNote')}</p>
     </Modal>
+  );
+}
+
+/** X-rays and photos the patient sent with a consultation request. */
+export function RequestFiles({ a }: { a: Appointment }) {
+  const { t, L, lang } = useT();
+  const db = useDB((d) => d);
+  const [open, setOpen] = useState<string | null>(null);
+  const docs = db.documents.filter((d) => d.appointmentId === a.id && d.uploadedBy === 'patient');
+  if (!docs.length) return null;
+  const doc = docs.find((d) => d.id === open);
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="request-files">
+      <span className="text-xs text-ink-500 inline-flex items-center gap-1"><Paperclip size={12} />{t('filesAttached', { n: fmtNum(docs.length, lang) })}</span>
+      {docs.map((d) => (
+        <button key={d.id} onClick={() => setOpen(d.id)} title={L(d.title)} className="h-11 w-11 rounded-xl overflow-hidden ring-1 ring-ink-200 dark:ring-ink-700 bg-ink-900 grid place-items-center text-white hover:ring-brand-400">
+          {d.dataUrl ? <img src={d.dataUrl} alt="" className="h-full w-full object-cover" /> : <ScanLine size={18} />}
+        </button>
+      ))}
+      {doc && (
+        <Modal open wide="xl" onClose={() => setOpen(null)} title={L(doc.title)}>
+          <DocStage doc={doc} marks={db.marks.filter((m) => m.docId === doc.id)} />
+        </Modal>
+      )}
+    </div>
   );
 }

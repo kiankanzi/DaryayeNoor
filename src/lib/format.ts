@@ -27,6 +27,7 @@ const cal = (lang: Lang) => (lang === 'fa' ? 'fa-IR-u-ca-persian' : 'en-GB');
 
 export function fmtDate(iso: string, lang: Lang, style: 'long' | 'short' | 'medium' = 'medium') {
   const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
   const opts: Intl.DateTimeFormatOptions =
     style === 'long' ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
       : style === 'short' ? { day: 'numeric', month: 'short' }
@@ -74,6 +75,7 @@ export function toDigits(s: string | number, lang: Lang) {
 
 export function ageFrom(birth: string) {
   const b = new Date(birth);
+  if (!birth || isNaN(b.getTime())) return '—';
   const n = new Date();
   let a = n.getFullYear() - b.getFullYear();
   if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;

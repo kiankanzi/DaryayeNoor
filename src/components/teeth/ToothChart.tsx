@@ -1,9 +1,19 @@
 import { useId, useMemo, useState } from 'react';
 import { BuccalTooth, OcclusalTooth, ToothDefs } from './ToothSvg';
 import {
-  ADULT_LOWER, ADULT_UPPER, PRIMARY_LOWER, PRIMARY_UPPER, COLORS, dims, emptyState, isPatientLeft,
+  ADULT_LOWER, ADULT_UPPER, PRIMARY_LOWER, PRIMARY_UPPER, COLORS, DIFF_COLOR, SEVERITY_COLORS, dims, emptyState, isPatientLeft,
   toothLabel, type Numbering, type ToothState,
 } from '../../lib/teeth';
+
+/** Severity dot (worst open problem) and a diamond where the mouth differs from the chart, either side of the tooth number. */
+function FindingMarks({ st, x, y }: { st: ToothState; x: number; y: number }) {
+  return (
+    <>
+      {st.worst && <circle cx={x - 2.2} cy={y} r={0.85} fill={SEVERITY_COLORS[st.worst]} stroke="#fff" strokeWidth={0.2} data-sev={st.worst} />}
+      {st.differs && <rect x={x + 2.2 - 0.65} y={y - 0.65} width={1.3} height={1.3} fill={DIFF_COLOR} stroke="#fff" strokeWidth={0.2} transform={`rotate(45 ${x + 2.2} ${y})`} />}
+    </>
+  );
+}
 import { toDigits } from '../../lib/format';
 import type { Lang } from '../../data/types';
 
@@ -81,6 +91,7 @@ function FrontView({ states, upper, lower, p, selected, onSelect, numbering, lan
               {toDigits(toothLabel(t, numbering), lang)}
             </text>
             {st.watch && <circle cx={cx + d.w / 2 - 0.6} cy={labelY - 0.8} r={0.7} fill={COLORS.watch} />}
+            <FindingMarks st={st} x={cx} y={labelY - 0.8} />
           </g>
         );
       })}
@@ -157,6 +168,7 @@ function ArchView({ states, upper, lower, p, selected, onSelect, numbering, lang
               {toDigits(toothLabel(t, numbering), lang)}
             </text>
             {st.watch && <circle cx={lx + 2} cy={ly - 1.2} r={0.65} fill={COLORS.watch} />}
+            <FindingMarks st={st} x={lx} y={ly + 2.2} />
             {st.planned.length > 0 && (
               <circle cx={x} cy={yy} r={Math.max(d.w, d.bl) / 2 + 0.5} fill="none" stroke={COLORS.planned} strokeWidth={0.3} strokeDasharray="1 0.7" />
             )}

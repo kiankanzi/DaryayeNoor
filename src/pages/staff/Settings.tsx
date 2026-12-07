@@ -19,7 +19,7 @@ export function SettingsPage() {
     const cur = s.hours.find((h) => h.day === day) ?? { day, open: '09:00', close: '17:00' };
     setS({ ...s, hours: patch === null ? others : [...others, { ...cur, ...patch }] });
   };
-  const num = (k: keyof Pick<Settings, 'slotMinutes' | 'cancelWindowHours' | 'chatEscalationHours' | 'reminderHours' | 'recallMonths' | 'consultEscalationHours' | 'paymentWindowHours'>, label: string) => (
+  const num = (k: keyof Pick<Settings, 'slotMinutes' | 'cancelWindowHours' | 'chatEscalationHours' | 'reminderHours' | 'recallMonths' | 'consultEscalationHours' | 'paymentWindowHours' | 'followUpChatHours'>, label: string) => (
     <Field label={label}><Input type="number" dir="ltr" min={0} value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} /></Field>
   );
   const sample = new Date(2024, 0, 6); // a Saturday
@@ -59,6 +59,9 @@ export function SettingsPage() {
               {num('recallMonths', t('recallM'))}
               {num('consultEscalationHours', t('consultEscH'))}
               {num('paymentWindowHours', t('paymentWindowH'))}
+              {num('followUpChatHours', t('followUpH'))}
+              <Field label={t('phoneFeePct')}><Input type="number" dir="ltr" min={0} max={100} value={s.consultFeePct.phone} onChange={(e) => setS({ ...s, consultFeePct: { ...s.consultFeePct, phone: Number(e.target.value) } })} /></Field>
+              <Field label={t('chatFeePct')}><Input type="number" dir="ltr" min={0} max={100} value={s.consultFeePct.chat} onChange={(e) => setS({ ...s, consultFeePct: { ...s.consultFeePct, chat: Number(e.target.value) } })} /></Field>
             </div>
           </Card>
           <Card>

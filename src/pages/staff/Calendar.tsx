@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, Video, CheckCircle2, XCircle, UserX, Check, Plus, Wallet, Pencil, Clock, CreditCard } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { bookForPatient, canConfirm, inVideoHours, setAppointmentStatus, setVideoHours } from '../../data/api';
+import { bookForPatient, canConfirm, consultFee, inVideoHours, isOnline, setAppointmentStatus, setVideoHours } from '../../data/api';
 import { DURATIONS, EstimateModal } from '../../components/EstimateModal';
 import { useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, cx, toast } from '../../components/ui';
 import { MonthCalendar } from '../patient/Appointments';
-import { apptTone, JoinButton, serviceName } from '../../components/appointments';
+import { apptTone, FollowUpButton, JoinButton, ModeIcon, RequestFiles, serviceName } from '../../components/appointments';
 import { addDays, fmtDate, fmtDayNum, fmtMoney, fmtNum, fmtTime, fmtWeekday, sameDay, startOfDay, toDigits } from '../../lib/format';
-import { apptStatusLabel } from '../../lib/i18n';
+import { apptStatusLabel, modeLabel } from '../../lib/i18n';
 import type { Appointment, ApptMode, ServiceId, VideoHours } from '../../data/types';
 
 const H0 = 9, H1 = 20, ROW = 56; // px per hour
@@ -90,7 +90,7 @@ export function ClinicCalendar() {
                             : a.status === 'completed' ? 'bg-ink-100 ring-ink-200 text-ink-600 dark:bg-ink-800 dark:ring-ink-700 dark:text-ink-300'
                               : a.status === 'noShow' ? 'bg-rose-50 ring-rose-200 text-rose-800 line-through'
                                 : 'bg-brand-50 ring-brand-200 text-brand-900 dark:bg-brand-900/40 dark:ring-brand-800 dark:text-brand-100')}>
-                        <span className="font-semibold flex items-center gap-1 truncate" title={L(serviceName(db, a.service))}>{a.mode === 'video' && <Video size={10} />}{fmtTime(a.start, lang)} · {L(p?.name)}</span>
+                        <span className="font-semibold flex items-center gap-1 truncate" title={L(serviceName(db, a.service))}>{isOnline(a.mode) && <ModeIcon mode={a.mode} size={10} />}{fmtTime(a.start, lang)} · {L(p?.name)}</span>
                         {a.duration >= 45 && <span className="block opacity-75 truncate">{L(serviceName(db, a.service))}{dentist === 'all' && ` · ${L(doc?.name).replace(/^دکتر |^Dr\. /, '')}`}</span>}
                       </button>
                     );
@@ -122,7 +122,7 @@ function ApptModal({ a, onClose }: { a: Appointment; onClose: () => void }) {
     <Modal open onClose={onClose} title={L(serviceName(db, a.service))}
       footer={<div className="flex flex-wrap gap-2 justify-end">
         {a.status === 'requested' && (canConfirm(db, a, user!.id)
-          ? <><Button icon={<Check size={16} />} onClick={() => setEstimating(true)}>{a.mode === 'video' && a.dentistId !== user!.id ? t('confirmForDentist') : t('approveWithEstimate')}</Button><Button variant="secondary" onClick={() => act('declined')}>{t('decline')}</Button></>
+          ? <><Button icon={<Check size={16} />} onClick={() => setEstimating(true)}>{isOnline(a.mode) && a.dentistId !== user!.id ? t('confirmForDentist') : t('approveWithEstimate')}</Button><Button variant="secondary" onClick={() => act('declined')}>{t('decline')}</Button></>
           : <Badge tone="amber"><Clock size={11} />{t('waitingDentist', { name: L(d.name) })}</Badge>)}
         {a.status === 'confirmed' && <Button variant="secondary" icon={<Pencil size={16} />} onClick={() => setEstimating(true)}>{t('editEstimate')}</Button>}
         {a.status === 'confirmed' && !future && <><Button icon={<CheckCircle2 size={16} />} onClick={() => act('completed')}>{t('appt_completed')}</Button><Button variant="secondary" icon={<UserX size={16} />} onClick={() => act('noShow')}>{t('appt_noShow')}</Button></>}
@@ -138,7 +138,7 @@ function ApptModal({ a, onClose }: { a: Appointment; onClose: () => void }) {
           <div><dt className="text-ink-500 text-xs">{t('date')}</dt><dd className="font-medium">{fmtDate(a.start, lang, 'long')}</dd></div>
           <div><dt className="text-ink-500 text-xs">{t('time')}</dt><dd className="font-medium">{fmtTime(a.start, lang)} · {toDigits(a.duration, lang)} {t('minutes')}</dd></div>
           <div><dt className="text-ink-500 text-xs">{t('dentist')}</dt><dd className="font-medium">{L(d.name)}</dd></div>
-          <div><dt className="text-ink-500 text-xs">{t('visitType')}</dt><dd className="font-medium">{a.mode === 'video' ? t('video') : t('inPerson')}</dd></div>
+          <div><dt className="text-ink-500 text-xs">{t('visitType')}</dt><dd className="font-medium">{modeLabel(a.mode, lang)}</dd></div>
         </dl>
         {a.estimate && (
           <p className="text-sm rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-200 p-3 flex items-center gap-2">
@@ -153,7 +153,8 @@ function ApptModal({ a, onClose }: { a: Appointment; onClose: () => void }) {
         {a.bookedVia === 'phone' && <Badge tone="blue">{t('bookedByPhone')}</Badge>}
         {a.reason && <p className="text-sm bg-ink-50 dark:bg-ink-800 rounded-2xl p-3">{a.reason}</p>}
         {!!a.painLevel && <Badge tone={a.painLevel >= 7 ? 'rose' : 'amber'}>{t('painLevel')}: {toDigits(a.painLevel, lang)}/{toDigits(10, lang)}</Badge>}
-        <JoinButton a={a} />
+        <RequestFiles a={a} />
+        <div className="flex flex-wrap gap-2"><JoinButton a={a} /><FollowUpButton a={a} staff /></div>
       </div>
     </Modal>
   );
@@ -181,10 +182,11 @@ function NewApptModal({ onClose, defaultDentist }: { onClose: () => void; defaul
     const s = db.settings.services.find((x) => x.id === id)!;
     setService(id); setPrice(s.price); setDuration(s.duration); if (!s.video) setMode('inPerson');
   };
-  const outside = mode === 'video' && !inVideoHours(dentist.videoHours, new Date(`${date}T${time}`), duration);
+  const pickMode = (m: ApptMode) => { setMode(m); setPrice(consultFee(db, service, m)); };
+  const outside = isOnline(mode) && !inVideoHours(dentist.videoHours, new Date(`${date}T${time}`), duration);
   const save = () => {
     bookForPatient({ patientId: pid, dentistId, service, start: new Date(`${date}T${time}`).toISOString(), mode, estimate: { price, duration, note: note.trim() || undefined }, byUserId: user!.id });
-    toast(mode === 'video' ? t('waitingDentist', { name: L(db.users.find((u) => u.id === dentistId)?.name) }) : t('appt_confirmed')); onClose();
+    toast(isOnline(mode) ? t('waitingDentist', { name: L(db.users.find((u) => u.id === dentistId)?.name) }) : t('appt_confirmed')); onClose();
   };
   return (
     <Modal open onClose={onClose} wide title={t('newAppointment')} footer={<Button disabled={!pid || price <= 0 || outside} icon={<Check size={16} />} onClick={save}>{t('confirm')}</Button>}>
@@ -201,16 +203,16 @@ function NewApptModal({ onClose, defaultDentist }: { onClose: () => void; defaul
           </Select>
         </Field>
         <Field label={t('visitType')}>
-          <Select value={mode} onChange={(e) => setMode(e.target.value as ApptMode)}>
-            <option value="inPerson">{t('inPerson')}</option>
-            <option value="video" disabled={!svc.video}>{t('video')}{!svc.video ? ` — ${t('videoConsultOnly').split(/[;؛]/)[0]}` : ''}</option>
+          <Select value={mode} onChange={(e) => pickMode(e.target.value as ApptMode)} data-testid="new-appt-mode">
+            <option value="inPerson">{modeLabel('inPerson', lang)}</option>
+            {(['video', 'phone', 'chat'] as const).map((m) => <option key={m} value={m} disabled={!svc.video}>{modeLabel(m, lang)}{!svc.video ? ` — ${t('videoConsultOnly').split(/[;؛]/)[0]}` : ''}</option>)}
           </Select>
         </Field>
         <Field label={t('date')} hint={fmtDate(date, lang, 'long')}><Input type="date" dir="ltr" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label={t('time')}><Input type="time" dir="ltr" step={900} value={time} onChange={(e) => setTime(e.target.value)} /></Field>
         <Field label={t('estPrice')} hint={fmtMoney(price, lang)}><Input type="number" dir="ltr" min={0} step={100000} value={price || ''} onChange={(e) => setPrice(Number(e.target.value))} /></Field>
         <Field label={t('estDuration')}><Select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>{DURATIONS.map((m) => <option key={m} value={m}>{fmtNum(m, lang)} {t('minutes')}</option>)}</Select></Field>
-        {mode === 'video' && (
+        {isOnline(mode) && (
           <p className={cx('sm:col-span-2 text-xs rounded-xl px-3 py-2', outside ? 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-200' : 'bg-brand-50 text-brand-800 dark:bg-brand-900/30 dark:text-brand-200')}>
             {outside ? t('outsideVideoHours') : t('phoneVideoNote')}
           </p>

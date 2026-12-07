@@ -14,6 +14,9 @@ export interface User {
   active: boolean;
   avatarHue: number; // for generated avatars
   createdAt: string;
+  /** Patients give their first and last name when they sign up. */
+  firstName?: string;
+  lastName?: string;
 }
 
 export interface Dentist {
@@ -22,7 +25,7 @@ export interface Dentist {
   bio: L10n;
   workDays: number[]; // 0=Sun … 6=Sat (JS getDay)
   services: ServiceId[];
-  /** Hours the dentist has opened for online (video) consultations. Patients can only book video inside these. */
+  /** Hours the dentist has opened for online consultations (video, phone or chat). Patients can only book online inside these. */
   videoHours: VideoHours[];
 }
 
@@ -56,7 +59,7 @@ export interface Service {
   name: L10n;
   duration: number; // minutes: default slot length, the clinic sets the real one per booking
   price: number; // Toman: default estimate the clinic can start from
-  /** Consultations can be held by video; treatments are always in person. */
+  /** Consultations can be held online (video, phone or chat); treatments are always in person. */
   video: boolean;
 }
 
@@ -66,7 +69,9 @@ export interface Service {
  * Unpaid by the deadline: awaitingPayment → expired, and the time is released.
  */
 export type ApptStatus = 'requested' | 'awaitingPayment' | 'confirmed' | 'completed' | 'cancelled' | 'declined' | 'noShow' | 'expired';
-export type ApptMode = 'inPerson' | 'video';
+/** Online consultations: video call, phone call (the dentist calls the patient) or text chat. Phone and chat cost less. */
+export type ApptMode = 'inPerson' | 'video' | 'phone' | 'chat';
+export type OnlineMode = Exclude<ApptMode, 'inPerson'>;
 
 export interface Appointment {
   id: string;
@@ -92,6 +97,10 @@ export interface Appointment {
   payment?: { amount: number; dueBy: string; paidAt?: string; ref?: string; txId?: string };
   /** When the admin was alerted that the dentist had not answered the request. */
   escalatedAt?: string;
+  /** When the dentist ended the consultation. The follow-up chat stays open for a set time after this. */
+  endedAt?: string;
+  /** The chat between patient and dentist for an online consultation: used during it and for the follow-up. */
+  threadId?: string;
 }
 
 // ---------- Teeth ----------
@@ -130,6 +139,8 @@ export interface DocItem {
   dataUrl?: string; // uploaded file
   mime?: string;
   uploadedBy?: 'patient' | 'staff';
+  /** Sent with a consultation request, or shared during one. */
+  appointmentId?: string;
 }
 
 // ---------- Plans & money ----------
@@ -169,6 +180,32 @@ export interface TreatmentPlan {
   /** The plan changed in scope or cost after the patient accepted it; the patient must approve again. */
   changePending?: boolean;
   revisions: PlanRevision[];
+  /** Suggested by the dentist during or after this consultation. */
+  appointmentId?: string;
+}
+
+/**
+ * Something the dentist found on a tooth, shown on the patient's chart.
+ * Problems have a severity. Differences record where the mouth differs from what the chart shows.
+ */
+export type ProblemKind = 'cavity' | 'crack' | 'fracture' | 'abscess' | 'gumDisease' | 'recession' | 'wear' | 'sensitivity' | 'mobility' | 'stain' | 'impacted' | 'other';
+export type DifferenceKind = 'missing' | 'extra' | 'rotated' | 'misaligned' | 'unrecordedWork' | 'retainedPrimary';
+export type FindingKind = ProblemKind | DifferenceKind;
+export type Severity = 'mild' | 'moderate' | 'severe';
+
+export interface ToothFinding {
+  id: string;
+  patientId: string;
+  tooth: number; // FDI
+  kind: FindingKind;
+  surfaces?: Surface[];
+  /** Problems only. */
+  severity?: Severity;
+  note?: string;
+  date: string;
+  dentistId: string;
+  appointmentId?: string;
+  resolvedAt?: string;
 }
 
 export interface Referral {
@@ -230,7 +267,8 @@ export interface ChatMessage {
   from: string; // user id
   text: string;
   at: string;
-  attachment?: { name: string; dataUrl?: string; kind: 'image' | 'file' };
+  /** `docId`: an image saved to the patient's documents (consultation chats), so the dentist can draw on it. */
+  attachment?: { name: string; dataUrl?: string; kind: 'image' | 'file'; docId?: string };
   readBy: string[];
 }
 
@@ -244,6 +282,9 @@ export interface ChatThread {
   assigneeId?: string;
   createdAt: string;
   escalatedAt?: string;
+  /** Chat of an online consultation: open from 10 minutes before it starts until `closesAt`. */
+  appointmentId?: string;
+  closesAt?: string;
 }
 
 export interface KBArticle {
@@ -321,6 +362,10 @@ export interface Settings {
   consultEscalationHours: number;
   /** Hours the patient has to pay after the dentist confirms (never later than 2 hours before the visit). */
   paymentWindowHours: number;
+  /** Phone and chat consultations cost this percentage of the video fee. */
+  consultFeePct: { phone: number; chat: number };
+  /** Hours the patient can keep chatting with the dentist after an online consultation ends. */
+  followUpChatHours: number;
   reminderHours: number;
   recallMonths: number;
   services: Service[];
@@ -346,5 +391,6 @@ export interface DB {
   activity: ActivityEntry[];
   referrals: Referral[];
   marks: DocMark[];
+  findings: ToothFinding[];
   settings: Settings;
 }

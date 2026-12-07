@@ -1,11 +1,11 @@
 import type {
   Appointment, ChatMessage, ChatThread, DB, Dentist, DocItem, Installment, Notification, Patient,
   Procedure, Settings, Surface, ToothRecord, Transaction, TreatmentPlan, User, AIExchange, FormSubmission,
-  ActivityEntry, ServiceId, PlanItem, PlanRevision, Referral, DocMark,
+  ActivityEntry, ServiceId, PlanItem, PlanRevision, Referral, DocMark, ToothFinding,
 } from './types';
 import { seedKB } from './kb';
 
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 
 // All dates are relative to the moment the demo data is created, so the demo always looks current.
 function at(days: number, h = 10, m = 0): string {
@@ -21,6 +21,8 @@ function at(days: number, h = 10, m = 0): string {
   return d.toISOString();
 }
 function hoursAgo(h: number) { return new Date(Date.now() - h * 3600_000).toISOString(); }
+/** A start time `min` minutes from now, on a 5-minute mark (negative: already started). */
+function minutesFromNow(min: number) { const t = Date.now() + min * 60_000; return new Date(t - (t % 300_000)).toISOString(); }
 
 const u = (id: string, role: User['role'], fa: string, en: string, phone: string, hue: number, email?: string): User => ({
   id, role, name: { fa, en }, phone, email, active: true, avatarHue: hue, createdAt: at(-400),
@@ -192,6 +194,23 @@ export function buildSeed(): DB {
     A('p-niloufar', 'd-rezaei', 'cosmetic', at(6, 17, 0), 'requested', {
       id: 'ap-vreq2', mode: 'video', bookedVia: 'portal', reason: 'سؤال درباره لمینت دندان‌های جلو', createdAt: hoursAgo(0.5),
     }),
+    // A phone consultation waiting for the dentist (cheaper than video)
+    A('p-sahar', 'd-shokravi', 'checkup', at(5, 18, 30), 'requested', {
+      id: 'ap-phone', mode: 'phone', bookedVia: 'portal', reason: 'حساسیت دندان‌ها به سرما بعد از لمینت', createdAt: hoursAgo(1),
+    }),
+    // A chat consultation happening now: open it as Niloufar and as Dr. Rezaei
+    A('p-niloufar', 'd-rezaei', 'ortho', minutesFromNow(-5), 'confirmed', {
+      id: 'ap-chat-now', mode: 'chat', bookedVia: 'portal', reason: 'فاصله بین دندان‌های جلوی پایین — آیا ارتودنسی لازم است؟', createdAt: hoursAgo(30),
+      estimate: { price: 300_000, duration: 30, byUserId: 'd-rezaei', at: hoursAgo(28) },
+      payment: { amount: 300_000, dueBy: hoursAgo(4), paidAt: hoursAgo(27), ref: '4471902255', txId: 'tx-chat-now' },
+    }),
+    // A video consultation that ended 3 hours ago: the follow-up chat is still open
+    A('p-niloufar', 'd-ghobadi', 'checkup', hoursAgo(3.5), 'completed', {
+      id: 'ap-followup', mode: 'video', bookedVia: 'portal', reason: 'درد تیز دندان بالا سمت چپ با شیرینی و سرما', createdAt: hoursAgo(50), endedAt: hoursAgo(3),
+      estimate: { price: 500_000, duration: 30, byUserId: 'd-ghobadi', at: hoursAgo(48) },
+      payment: { amount: 500_000, dueBy: hoursAgo(30), paidAt: hoursAgo(46), ref: '8830146671', txId: 'tx-followup' },
+      notes: { fa: 'پوسیدگی عمیق ۲۶ روی رادیوگرافی؛ طرح درمان پیشنهاد شد.', en: 'Deep decay on 26 seen on the X-ray; treatment plan suggested.' },
+    }),
   ];
 
   // ---------------- Documents ----------------
@@ -208,6 +227,8 @@ export function buildSeed(): DB {
     { id: 'doc-lab-1', patientId: 'p-niloufar', kind: 'lab', title: { fa: 'گزارش لابراتوار — روکش زیرکونیا ۳۶', en: 'Lab report — zirconia crown 36' }, date: at(-505), dentistId: 'd-mohammadi',
       body: { fa: 'متریال: زیرکونیا مونولیتیک\nرنگ: A2\nروش ساخت: CAD/CAM با اسکن داخل دهانی', en: 'Material: monolithic zirconia\nShade: A2\nMethod: CAD/CAM from intraoral scan' } },
     { id: 'doc-pano-arash', patientId: 'p-arash', kind: 'xray-pano', title: { fa: 'رادیوگرافی پانورامیک', en: 'Panoramic X-ray' }, date: at(-30), dentistId: 'd-ghobadi' },
+    { id: 'doc-up-leila', patientId: 'p-leila', kind: 'xray-pa', title: { fa: 'رادیوگرافی از کلینیک دیگر (ارسالی بیمار)', en: 'X-ray from another clinic (sent by the patient)' }, date: hoursAgo(3), teeth: [36], uploadedBy: 'patient', appointmentId: 'ap-vreq' },
+    { id: 'doc-up-nil', patientId: 'p-niloufar', kind: 'xray-bw', title: { fa: 'بایت‌وینگ ارسالی بیمار برای مشاوره', en: 'Bitewing sent by the patient for the consultation' }, date: hoursAgo(50), teeth: [24, 25, 26, 27, 34, 35, 36, 37], uploadedBy: 'patient', appointmentId: 'ap-followup' },
     { id: 'doc-pa-sina', patientId: 'p-sina', kind: 'xray-bw', title: { fa: 'بایت‌وینگ', en: 'Bitewing' }, date: at(-90), teeth: [74, 75, 84, 85], dentistId: 'd-rezaei' },
   ];
 
@@ -232,7 +253,16 @@ export function buildSeed(): DB {
   const p1v3 = p1v2.map((i) => (i.id === 'pi-3' ? { ...i, done: true } : i));
   const p1v4 = p1v3.map((i) => (i.id === 'pi-4' ? { ...i, cost: 14_000_000, label: { fa: 'روکش زیرکونیا روی ایمپلنت', en: 'Zirconia crown on implant' } } : i));
 
+  const pcTitle = { fa: 'درمان پوسیدگی دندان ۲۶', en: 'Treat the decay on tooth 26' };
+  const pcItems = [
+    item('pi-26a', 'filling', 'ترمیم عمیق کامپوزیت ۲۶', 'Deep composite filling, 26', 1_800_000, 1, false, 26),
+    item('pi-26b', 'rootCanal', 'درمان ریشه ۲۶ (در صورت درگیری عصب)', 'Root canal 26 (if the nerve is involved)', 6_000_000, 2, false, 26),
+  ];
   const plans: TreatmentPlan[] = [
+    {
+      id: 'plan-consult', patientId: 'p-niloufar', dentistId: 'd-ghobadi', createdAt: hoursAgo(3.1), status: 'proposed', title: pcTitle, items: pcItems, appointmentId: 'ap-followup',
+      revisions: [rev(hoursAgo(3.1), 'd-ghobadi', [['طرح درمان در مشاوره آنلاین پیشنهاد شد (۲ مورد)', 'Plan suggested in the online consultation (2 items)']], { title: pcTitle, items: pcItems, status: 'proposed' })],
+    },
     {
       id: 'plan-1', patientId: 'p-niloufar', dentistId: 'd-azadbakht', createdAt: at(-250), status: 'inProgress', acceptedAt: at(-248), insuranceCover: 8_000_000,
       title: p1Title, items: p1v4,
@@ -315,6 +345,9 @@ export function buildSeed(): DB {
     { id: 'th-1', patientId: 'p-niloufar', channel: 'reception', subject: 'بیمه تکمیلی', status: 'open', createdAt: hoursAgo(80), assigneeId: 'r-karimi' },
     { id: 'th-2', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-mohammadi', subject: 'رنگ روکش ایمپلنت', status: 'open', createdAt: hoursAgo(4) },
     { id: 'th-3', patientId: 'p-arash', channel: 'reception', subject: 'نوبت سینا', status: 'open', createdAt: hoursAgo(26), assigneeId: 'r-nouri' },
+    // Online consultation chats: one live now, one in its 24-hour follow-up
+    { id: 'th-chat-now', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-rezaei', subject: 'مشاوره ارتودنسی', status: 'open', createdAt: hoursAgo(27), appointmentId: 'ap-chat-now', closesAt: new Date(Date.now() + 25 * 3600_000).toISOString() },
+    { id: 'th-followup', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-ghobadi', subject: 'معاینه و مشاوره', status: 'open', createdAt: hoursAgo(46), appointmentId: 'ap-followup', closesAt: new Date(Date.now() + 21 * 3600_000).toISOString() },
   ];
   let mid = 0;
   const M = (threadId: string, from: string, text: string, at: string, readBy: string[] = []): ChatMessage => ({ id: `m-${++mid}`, threadId, from, text, at, readBy: [from, ...readBy] });
@@ -325,6 +358,10 @@ export function buildSeed(): DB {
     M('th-2', 'p-niloufar', 'سلام دکتر، برای روکش ایمپلنت می‌شود رنگ را کمی روشن‌تر از دندان‌های کناری انتخاب کنیم؟ قصد دارم بلیچینگ هم انجام دهم.', hoursAgo(3.2)),
     M('th-3', 'p-arash', 'سلام، می‌خواستم نوبت پسرم سینا را یک ساعت دیرتر کنم. امکانش هست؟', hoursAgo(26), ['r-nouri']),
     M('th-3', 'r-nouri', 'سلام آقای کاظمی، بله؛ نوبت ساعت ۱۶:۳۰ برایشان ثبت شد.', hoursAgo(25), ['p-arash']),
+    M('th-chat-now', 'p-niloufar', 'سلام خانم دکتر، وقت بخیر. بین دو دندان جلوی پایین فاصله افتاده و کمی جلو آمده‌اند. آیا ارتودنسی لازم است؟', new Date(Date.now() - 2 * 60_000).toISOString()),
+    M('th-followup', 'd-ghobadi', 'سلام خانم صادقی. همان‌طور که در تماس دیدید، پوسیدگی ۲۶ عمیق است. طرح درمان را برایتان فرستادم.', hoursAgo(3), ['p-niloufar']),
+    M('th-followup', 'p-niloufar', 'ممنون دکتر. تا روز نوبت اگر درد داشتم می‌توانم مسکن بخورم؟', hoursAgo(1.5), ['d-ghobadi']),
+    M('th-followup', 'd-ghobadi', 'بله، ایبوپروفن ۴۰۰ حداکثر هر ۸ ساعت. اگر درد شبانه یا تورم داشتید همین‌جا پیام بدهید.', hoursAgo(1.2)),
   ];
 
   // ---------------- AI history ----------------
@@ -374,7 +411,7 @@ export function buildSeed(): DB {
 
   // Confirmed and past visits carry the clinic's estimate
   for (const a of appointments) {
-    if (['confirmed', 'completed', 'noShow'].includes(a.status)) {
+    if (['confirmed', 'completed', 'noShow'].includes(a.status) && !a.estimate) {
       const svc = settings.services.find((x) => x.id === a.service)!;
       a.estimate = { price: svc.price, duration: a.duration, byUserId: 'r-karimi', at: a.createdAt };
     }
@@ -413,10 +450,37 @@ export function buildSeed(): DB {
     'd-shokravi': [1, 3].map((day) => ({ day, from: '18:00', to: '20:00' })),
   };
   dentists.forEach((d) => { d.videoHours = videoHours[d.id] ?? []; });
+  appointments.find((a) => a.id === 'ap-chat-now')!.threadId = 'th-chat-now';
+  appointments.find((a) => a.id === 'ap-followup')!.threadId = 'th-followup';
+  transactions.unshift(
+    { id: 'tx-chat-now', patientId: 'p-niloufar', date: hoursAgo(27), description: { fa: 'هزینه مشاوره آنلاین — مشاوره ارتودنسی', en: 'Online consultation fee — Orthodontic consultation' }, amount: 300_000, method: 'online', status: 'paid', appointmentId: 'ap-chat-now' },
+    { id: 'tx-followup', patientId: 'p-niloufar', date: hoursAgo(46), description: { fa: 'هزینه مشاوره آنلاین — معاینه و مشاوره', en: 'Online consultation fee — Check-up & consultation' }, amount: 500_000, method: 'online', status: 'paid', appointmentId: 'ap-followup' },
+  );
+
+  // What dentists found on the charts: problems with their severity, and differences from the chart
+  let fid = 0;
+  const F = (patientId: string, tooth: number, kind: ToothFinding['kind'], dentistId: string, date: string, extra: Partial<ToothFinding> = {}): ToothFinding =>
+    ({ id: `fd-${++fid}`, patientId, tooth, kind, dentistId, date, ...extra });
+  const findings: ToothFinding[] = [
+    F('p-niloufar', 26, 'cavity', 'd-ghobadi', hoursAgo(3.2), { surfaces: ['O', 'M'], severity: 'severe', note: 'نزدیک به عصب در بایت‌وینگ', appointmentId: 'ap-followup' }),
+    F('p-niloufar', 25, 'cavity', 'd-ghobadi', hoursAgo(3.2), { surfaces: ['D'], severity: 'mild', note: 'پوسیدگی سطحی؛ کنترل در جلسه بعد', appointmentId: 'ap-followup' }),
+    F('p-niloufar', 15, 'crack', 'd-azadbakht', at(-14, 12, 15), { severity: 'mild', note: 'ترک مویی مینا؛ فعلاً پیگیری', appointmentId: 'ap-video-past' }),
+    F('p-niloufar', 41, 'recession', 'd-rezvan', at(-70, 15, 30), { severity: 'moderate' }),
+    F('p-niloufar', 18, 'missing', 'd-azadbakht', at(-14, 12, 16), { note: 'در پرونده ثبت نشده بود؛ قبلاً در کلینیک دیگری کشیده شده', appointmentId: 'ap-video-past' }),
+    F('p-niloufar', 12, 'rotated', 'd-azadbakht', at(-14, 12, 17), { appointmentId: 'ap-video-past' }),
+    F('p-leila', 36, 'missing', 'd-rezvan', at(-21, 10, 0), { note: 'دندان در کلینیک دیگر کشیده شده است' }),
+    F('p-kaveh', 46, 'gumDisease', 'd-shokravi', hoursAgo(9), { severity: 'severe', note: 'جیب ۶ میلی‌متری' }),
+    F('p-kaveh', 47, 'gumDisease', 'd-shokravi', hoursAgo(9), { severity: 'moderate' }),
+  ];
+  notifications.unshift(
+    sms('n-ph-1', 'd-shokravi', 'booking', ['درخواست مشاوره آنلاین — منتظر تأیید شما', 'Online consultation request — needs your confirmation'], ['سحر موسوی — معاینه و مشاوره (تماس تلفنی)', 'Sahar Mousavi — Check-up & consultation (phone call)'], 1, '/admin/requests', 'ap-phone'),
+    { id: 'n-fu-1', to: 'p-niloufar', kind: 'chat', title: { fa: 'گفتگوی پیگیری با پزشک باز است', en: 'Follow-up chat with your dentist is open' }, body: { fa: 'تا ۲۴ ساعت می‌توانید سؤالات خود را از دکتر گلاره قبادی بپرسید.', en: 'You can message Dr. Gelareh Ghobadi for 24 hours.' }, at: hoursAgo(3), read: false, link: '/chat?thread=th-followup', refId: 'th-followup' },
+    { id: 'n-fu-2', to: 'p-niloufar', kind: 'plan', title: { fa: 'طرح درمان جدید', en: 'New treatment plan' }, body: { fa: 'دکتر گلاره قبادی طرح «درمان پوسیدگی دندان ۲۶» را برای شما ارسال کرد.', en: 'Dr. Gelareh Ghobadi sent you the plan “Treat the decay on tooth 26”.' }, at: hoursAgo(3.1), read: false, link: '/plans', refId: 'plan-consult' },
+  );
 
   return {
     version: DB_VERSION, users, dentists, patients, appointments, toothRecords, documents, plans, transactions,
-    installments, threads, messages, kb: seedKB, ai, notifications, forms, activity, referrals, marks, settings,
+    installments, threads, messages, kb: seedKB, ai, notifications, forms, activity, referrals, marks, findings, settings,
   };
 }
 
@@ -433,6 +497,8 @@ export function seedSettings(): Settings {
     chatEscalationHours: 2,
     consultEscalationHours: 2,
     paymentWindowHours: 24,
+    consultFeePct: { phone: 70, chat: 50 },
+    followUpChatHours: 24,
     reminderHours: 24,
     recallMonths: 6,
     // Sample default estimates (Toman) — staff set the real estimate on each booking.

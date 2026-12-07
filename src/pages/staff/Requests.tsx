@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Inbox, Check, X, Sparkles, ThumbsDown, MessageSquareWarning, BookPlus, Reply, AlertTriangle, Clock, Share2 } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { canConfirm, resolveAI, respondReferral, setAppointmentStatus } from '../../data/api';
+import { canConfirm, isOnline, resolveAI, respondReferral, setAppointmentStatus } from '../../data/api';
 import { useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, Empty, Modal, PageHeader, Tabs, Textarea, cx, toast } from '../../components/ui';
-import { ApptRow } from '../../components/appointments';
+import { ApptRow, RequestFiles } from '../../components/appointments';
 import { EstimateModal } from '../../components/EstimateModal';
 import { fmtNum, relTime, toothLabelSafe } from './util';
 import type { AIExchange, Appointment, Referral } from '../../data/types';
@@ -48,9 +48,10 @@ export function Requests() {
             <div key={a.id}>
               {/* Online consultations are confirmed by the consulting dentist (or an admin for them); reception only sees them. */}
               <ApptRow a={a} showPatient actions={canConfirm(db, a, user!.id) ? <>
-                <Button size="sm" icon={<Check size={14} />} onClick={() => setApproving(a)}>{a.mode === 'video' && a.dentistId !== user!.id ? t('confirmForDentist') : t('approveWithEstimate')}</Button>
+                <Button size="sm" icon={<Check size={14} />} onClick={() => setApproving(a)}>{isOnline(a.mode) && a.dentistId !== user!.id ? t('confirmForDentist') : t('approveWithEstimate')}</Button>
                 <Button size="sm" variant="secondary" icon={<X size={14} />} onClick={() => { setAppointmentStatus(a.id, 'declined', user!.id); toast(t('appt_declined'), 'info'); }}>{t('decline')}</Button>
               </> : <Badge tone="amber"><Clock size={11} />{t('waitingDentist', { name: L(db.users.find((u) => u.id === a.dentistId)?.name) })}</Badge>} />
+              {db.documents.some((d) => d.appointmentId === a.id) && <div className="px-4 pb-3 -mt-1 ms-[4.5rem]"><RequestFiles a={a} /></div>}
               {(a.reason || a.painLevel || a.bookedVia === 'phone' || a.escalatedAt) && (
                 <div className="px-4 pb-4 -mt-1 flex flex-wrap gap-2 ms-[4.5rem]">
                   {a.bookedVia === 'phone' && <Badge tone="blue">{t('bookedByPhone')}</Badge>}

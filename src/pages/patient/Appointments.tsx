@@ -5,7 +5,7 @@ import { useDB } from '../../data/store';
 import { freeSlots, rateAppointment, requestReschedule, setAppointmentStatus } from '../../data/api';
 import { usePatientId, useSession, useT } from '../../lib/session';
 import { Badge, Button, Card, Empty, Modal, PageHeader, Stars, Tabs, Textarea, cx, toast } from '../../components/ui';
-import { ApptRow, IcsButton, JoinButton, PayButton, apptTone, serviceName } from '../../components/appointments';
+import { ApptRow, FollowUpButton, IcsButton, JoinButton, PayButton, apptTone, serviceName } from '../../components/appointments';
 import { addDays, fmtDate, fmtDayNum, fmtMonthYear, fmtNum, fmtTime, fmtWeekday, monthGrid, sameDay, shiftMonth, startOfDay, weekdayHeaders } from '../../lib/format';
 import type { Appointment } from '../../data/types';
 import { apptStatusLabel } from '../../lib/i18n';
@@ -52,7 +52,10 @@ export function Appointments() {
                         onClick={() => { if (confirm(t('cancelConfirm'))) { setAppointmentStatus(a.id, 'cancelled', pid); toast(t('appt_cancelled')); } }}>{t('cancelAppt')}</Button>
                     </>
                   ) : a.status === 'completed' ? (
-                    a.rating ? <Stars value={a.rating.stars} size={16} /> : <Button size="sm" variant="soft" icon={<Star size={14} />} onClick={() => setRate(a)}>{t('rateVisit')}</Button>
+                    <>
+                      <FollowUpButton a={a} />
+                      {a.rating ? <Stars value={a.rating.stars} size={16} /> : <Button size="sm" variant="soft" icon={<Star size={14} />} onClick={() => setRate(a)}>{t('rateVisit')}</Button>}
+                    </>
                   ) : null
                 } />
                 {a.notes && <p className="px-4 pb-4 -mt-2 text-xs text-ink-500 ps-[5.5rem]">{lang === 'fa' ? a.notes.fa : a.notes.en}</p>}

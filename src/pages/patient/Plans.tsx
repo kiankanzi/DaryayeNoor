@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardList, CheckCircle2, Circle, PenLine, Pencil, Plus, Trash2, History, Eye, Flag, AlertTriangle, ChevronDown } from 'lucide-react';
+import { ClipboardList, CheckCircle2, Circle, PenLine, Pencil, Plus, Trash2, History, Eye, Flag, AlertTriangle, ChevronDown, Video } from 'lucide-react';
 import { useDB, uid } from '../../data/store';
 import { acceptPlan, approvePlanChanges, completePlan, savePlan } from '../../data/api';
 import { usePatientId, useSession, useT } from '../../lib/session';
@@ -7,7 +7,13 @@ import { Avatar, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Se
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, relTime, toDigits } from '../../lib/format';
 import { procColor } from '../../components/teeth/DentalChart';
 import { allProcedures, procLabel, roleLabel, type TKey } from '../../lib/i18n';
-import type { PlanItem, PlanRevision, TreatmentPlan, User } from '../../data/types';
+import type { FindingKind, PlanItem, Procedure, PlanRevision, TreatmentPlan, User } from '../../data/types';
+
+/** The usual treatment for each kind of finding, used to start a plan from what the dentist recorded on the chart. */
+const FIX: Partial<Record<FindingKind, Procedure>> = {
+  cavity: 'filling', crack: 'crown', fracture: 'crown', abscess: 'rootCanal', gumDisease: 'scaling', wear: 'crown',
+  sensitivity: 'sealant', stain: 'whitening', impacted: 'extraction', missing: 'implant',
+};
 
 const total = (items: PlanItem[]) => items.reduce((s, i) => s + i.cost, 0);
 
@@ -76,6 +82,7 @@ function PlanCard({ plan: p, staffView, onEdit }: { plan: TreatmentPlan; staffVi
             {lastChange && <span className="text-xs text-ink-500">{t('updated')} {relTime(lastChange.at, lang)}</span>}
           </div>
           <h2 className="text-lg font-bold mt-2">{L(p.title)}</h2>
+          {p.appointmentId && (() => { const a = db.appointments.find((x) => x.id === p.appointmentId); return a ? <p className="text-xs text-brand-600 dark:text-brand-300 mt-1 inline-flex items-center gap-1"><Video size={12} />{t('suggestedInConsult', { date: fmtDate(a.start, lang) })}</p> : null; })()}
           <p className="text-sm text-ink-500 mt-1 flex items-center gap-2"><Avatar name={dentist.name} hue={dentist.avatarHue} size={22} />{L(dentist.name)} · {fmtDate(p.createdAt, lang)}</p>
         </div>
         <div className="text-end">
@@ -169,7 +176,7 @@ function PhaseList({ phase, items }: { phase: number; items: PlanItem[] }) {
   );
 }
 
-function PlanEditor({ plan, isNew, onClose }: { plan: TreatmentPlan; isNew: boolean; onClose: () => void }) {
+export function PlanEditor({ plan, isNew, onClose }: { plan: TreatmentPlan; isNew: boolean; onClose: () => void }) {
   const { user } = useSession();
   const { t, L, lang } = useT();
   const db = useDB((d) => d);
@@ -181,6 +188,18 @@ function PlanEditor({ plan, isNew, onClose }: { plan: TreatmentPlan; isNew: bool
   const addItem = () => {
     const base = { procedure: 'filling' as const, tooth: undefined };
     setP({ ...p, items: [...p.items, { id: uid('pi'), ...base, label: { fa: autoLabel(base, 'fa'), en: autoLabel(base, 'en') }, cost: 0, phase: Math.max(1, ...p.items.map((i) => i.phase)), done: false }] });
+  };
+  // Open findings on the chart that the plan does not cover yet
+  const fromFindings = db.findings.filter((f) => f.patientId === plan.patientId && !f.resolvedAt && FIX[f.kind]
+    && !p.items.some((i) => i.tooth === f.tooth && i.procedure === FIX[f.kind]));
+  const addFromFindings = () => {
+    const phase = Math.max(1, ...p.items.map((i) => i.phase));
+    const added = fromFindings.map((f) => {
+      const base = { procedure: FIX[f.kind]!, tooth: f.tooth };
+      const svc = db.settings.services.find((s) => s.id === base.procedure);
+      return { id: uid('pi'), ...base, label: { fa: autoLabel(base, 'fa'), en: autoLabel(base, 'en') }, cost: svc?.price ?? 0, phase: f.severity === 'severe' ? 1 : phase, done: false };
+    });
+    setP({ ...p, items: [...p.items, ...added] });
   };
   const valid = (p.title.fa.trim() || p.title.en.trim()) && p.items.length > 0 && p.items.every((i) => i.cost >= 0 && (i.label.fa || i.label.en));
   const dentists = db.dentists.filter((d) => user?.role === 'admin' || d.id === user?.id || patient?.careTeam.includes(d.id));
@@ -234,7 +253,10 @@ function PlanEditor({ plan, isNew, onClose }: { plan: TreatmentPlan; isNew: bool
           </tbody>
         </table>
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 border-t border-ink-100 dark:border-ink-800">
-          <Button size="sm" variant="soft" icon={<Plus size={14} />} onClick={addItem}>{t('addItem')}</Button>
+          <span className="flex flex-wrap gap-2">
+            <Button size="sm" variant="soft" icon={<Plus size={14} />} onClick={addItem}>{t('addItem')}</Button>
+            {fromFindings.length > 0 && <Button size="sm" variant="secondary" icon={<AlertTriangle size={14} />} onClick={addFromFindings}>{t('fromFindings')} ({fmtNum(fromFindings.length, lang)})</Button>}
+          </span>
           <p className="text-sm">{t('estTotal')}: <b className="tabular-nums">{fmtMoney(total(p.items), lang)}</b></p>
         </div>
       </div>

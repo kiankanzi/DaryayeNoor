@@ -1,12 +1,13 @@
 import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarRange, HeartPulse, Sparkles, ScanLine, Plus, Clock, Layers, History as HistoryIcon } from 'lucide-react';
+import { CalendarRange, HeartPulse, Sparkles, ScanLine, Plus, Clock, Layers, History as HistoryIcon, AlertTriangle } from 'lucide-react';
 import { useDB } from '../../data/store';
 import { addToothRecord } from '../../data/api';
 import { useSession, useT } from '../../lib/session';
 import { ToothChart, type ChartView } from './ToothChart';
 import { BuccalTooth, OcclusalTooth, ToothDefs } from './ToothSvg';
-import { COLORS, dims, emptyState, isPatientLeft, isUpper, toothLabel, toothStates, type Numbering } from '../../lib/teeth';
+import { COLORS, applyFindings, dims, emptyState, isPatientLeft, isUpper, toothLabel, toothStates, type Numbering } from '../../lib/teeth';
+import { FindingForm, FindingsLegend, FindingsList } from './Findings';
 import { Badge, Button, Card, Empty, Field, Input, Select, Tabs, Textarea, cx, toast } from '../ui';
 import { fmtDate, fmtMoney, toDigits } from '../../lib/format';
 import { allProcedures, procLabel, surfaceLabel } from '../../lib/i18n';
@@ -31,7 +32,8 @@ export function DentalChart({ patientId, editable }: { patientId: string; editab
   const isNow = asOfT >= maxT - 86400_000;
 
   const records = proc ? allRecords.filter((r) => r.procedure === proc) : allRecords;
-  const states = useMemo(() => toothStates(records, new Date(asOfT), isNow), [records, asOfT, isNow]);
+  const findings = db.findings.filter((f) => f.patientId === patientId);
+  const states = useMemo(() => applyFindings(toothStates(records, new Date(asOfT), isNow), findings, new Date(asOfT)), [records, findings, asOfT, isNow]);
   const stops = Array.from(new Set(allRecords.filter((r) => r.status === 'done').map((r) => r.date.slice(0, 10)))).sort();
 
   const timeline = records.filter((r) => isNow || new Date(r.date).getTime() <= asOfT).sort((a, b) => b.date.localeCompare(a.date));
@@ -73,10 +75,16 @@ export function DentalChart({ patientId, editable }: { patientId: string; editab
             </div>
           </div>
           <Legend />
+          <FindingsLegend />
         </Card>
 
         <ToothPanel patientId={patientId} tooth={selected} numbering={numbering} records={allRecords} editable={editable} stateNow={states.get(selected ?? -1)} />
       </div>
+
+      <Card>
+        <div className="px-5 pt-5 pb-3 flex items-center gap-2"><AlertTriangle size={16} className="text-brand-500" /><h3 className="font-semibold">{t('findingsTitle')}</h3></div>
+        <div className="px-5 pb-5"><FindingsList patientId={patientId} editable={editable} numbering={numbering} onTooth={(n) => { setSelected(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /></div>
+      </Card>
 
       <Card>
         <div className="px-5 pt-5 pb-3 flex items-center gap-2"><HistoryIcon size={16} className="text-brand-500" /><h3 className="font-semibold">{t('toothHistory')}</h3></div>
@@ -145,6 +153,7 @@ function ToothPanel({ patientId, tooth, numbering, records, editable, stateNow }
   const db = useDB((d) => d);
   const p = 'd' + useId().replace(/:/g, '');
   const [adding, setAdding] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [form, setForm] = useState<{ procedure: Procedure; surfaces: Surface[]; status: 'done' | 'planned'; notes: string; cost: string }>({ procedure: 'filling', surfaces: [], status: 'done', notes: '', cost: '' });
 
   if (!tooth) {
@@ -233,7 +242,20 @@ function ToothPanel({ patientId, tooth, numbering, records, editable, stateNow }
             }}>{t('save')}</Button>
           </div>
         </div>
-      ) : <Button variant="soft" className="w-full" icon={<Plus size={16} />} onClick={() => setAdding(true)}>{t('addTreatment')}</Button>)}
+      ) : (
+        <div className="grid gap-2">
+          <Button variant="soft" className="w-full" icon={<Plus size={16} />} onClick={() => setAdding(true)}>{t('addTreatment')}</Button>
+          {finding ? <FindingForm patientId={patientId} tooth={tooth} numbering={numbering} onDone={() => setFinding(false)} />
+            : <Button variant="secondary" className="w-full" icon={<AlertTriangle size={16} />} onClick={() => setFinding(true)}>{t('addFinding')}</Button>}
+        </div>
+      ))}
+
+      {db.findings.some((f) => f.patientId === patientId && f.tooth === tooth) && (
+        <div>
+          <p className="text-sm font-semibold mb-2 flex items-center gap-1.5"><AlertTriangle size={14} className="text-brand-500" />{t('findingsTitle')}</p>
+          <FindingsList patientId={patientId} tooth={tooth} editable={editable} numbering={numbering} compact />
+        </div>
+      )}
 
       <div>
         <p className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Clock size={14} className="text-brand-500" />{t('toothHistory')}</p>

@@ -1,4 +1,4 @@
-import type { Lang, Procedure, Role, ApptStatus, DocKind, NotifKind, TxMethod, Surface } from '../data/types';
+import type { Lang, Procedure, Role, ApptStatus, DocKind, NotifKind, TxMethod, Surface, ApptMode, FindingKind, Severity } from '../data/types';
 
 // UI strings. Persian first (main language), English second.
 const dict = {
@@ -478,8 +478,8 @@ const dict = {
   pendingEstimate: ['در انتظار برآورد کلینیک', 'Waiting for the clinic’s estimate'],
   approveWithEstimate: ['تأیید و تعیین برآورد', 'Confirm with estimate'],
   editEstimate: ['ویرایش برآورد', 'Edit estimate'],
-  videoConsultOnly: ['فقط مشاوره‌ها به صورت ویدیویی انجام می‌شوند؛ این خدمت حضوری است.', 'Only consultations can be held by video; this service is in person.'],
-  videoAvailable: ['مشاوره ویدیویی', 'Video possible'],
+  videoConsultOnly: ['فقط مشاوره‌ها به صورت آنلاین انجام می‌شوند؛ این خدمت حضوری است.', 'Only consultations can be held online; this service is in person.'],
+  videoAvailable: ['مشاوره آنلاین', 'Online possible'],
   newAppointment: ['نوبت جدید', 'New appointment'],
   defaultEstimate: ['برآورد پیش‌فرض', 'Default estimate'],
   videoCol: ['ویدیویی', 'Video'],
@@ -530,7 +530,7 @@ const dict = {
   // Online consultation: dentist confirms, patient pays
   visitTypeQ: ['این مشاوره را چطور می‌خواهید؟', 'How would you like this consultation?'],
   noVideoHours: ['ساعت مشاوره آنلاین ندارد', 'No online hours yet'],
-  videoPayNote: ['پس از تأیید پزشک، پیامک پرداخت برای شما ارسال می‌شود و نوبت پس از پرداخت هزینه مشاوره قطعی می‌شود. اگر ترجیح می‌دهید، با کلینیک تماس بگیرید تا پذیرش نوبت را تلفنی برای شما ثبت کند (بدون پرداخت آنلاین).', 'Once the dentist confirms, we will text you a payment link; the booking is final when the consultation fee is paid. Prefer the phone? Call the clinic and the front desk will book it for you, with no online payment.'],
+  videoPayNote: ['هزینه مشاوره تلفنی و متنی کمتر از ویدیویی است. پس از تأیید پزشک، پیامک پرداخت برای شما ارسال می‌شود و نوبت پس از پرداخت هزینه مشاوره قطعی می‌شود. اگر ترجیح می‌دهید، با کلینیک تماس بگیرید تا پذیرش نوبت را تلفنی برای شما ثبت کند (بدون پرداخت آنلاین).', 'Phone and chat consultations cost less than video. Once the dentist confirms, we will text you a payment link; the booking is final when the consultation fee is paid. Prefer the phone? Call the clinic and the front desk will book it for you, with no online payment.'],
   videoSentSub: ['درخواست برای پزشک ارسال شد. پس از تأیید، پیامک پرداخت دریافت می‌کنید.', 'Your request went to the dentist. Once they confirm, you will get an SMS to pay.'],
   appt_awaitingPayment: ['در انتظار پرداخت', 'Awaiting payment'],
   appt_expired: ['مهلت پرداخت گذشت', 'Payment expired'],
@@ -542,13 +542,13 @@ const dict = {
   waitingDentist: ['در انتظار تأیید {name}', 'Waiting for {name} to confirm'],
   confirmForDentist: ['تأیید از طرف پزشک', 'Confirm for the dentist'],
   videoHoursTitle: ['ساعات مشاوره آنلاین', 'Online consultation hours'],
-  videoHoursHint: ['بیماران فقط در این ساعات می‌توانند مشاوره ویدیویی رزرو کنند. پذیرش و مدیر از هر تغییر باخبر می‌شوند.', 'Patients can book video consultations only in these hours. The front desk and admin are told about every change.'],
+  videoHoursHint: ['بیماران فقط در این ساعات می‌توانند مشاوره آنلاین (ویدیویی، تلفنی یا متنی) رزرو کنند. پذیرش و مدیر از هر تغییر باخبر می‌شوند.', 'Patients can book online consultations (video, phone or chat) only in these hours. The front desk and admin are told about every change.'],
   vhFrom: ['از', 'From'],
   vhTo: ['تا', 'To'],
   bookedByPhone: ['ثبت تلفنی — بدون پرداخت آنلاین', 'Booked by phone — no online payment'],
   smsSent: ['پیامک هم ارسال شد', 'Also sent by SMS'],
   payOnlineNote: ['بیمار برای قطعی شدن نوبت، این مبلغ را آنلاین پرداخت می‌کند.', 'The patient pays this amount online to make the booking final.'],
-  phoneVideoNote: ['مشاوره ویدیویی ثبت‌شده تلفنی برای تأیید به پزشک ارسال می‌شود و پرداخت آنلاین ندارد.', 'A video consultation booked by phone goes to the dentist to confirm; no online payment is taken.'],
+  phoneVideoNote: ['مشاوره آنلاین ثبت‌شده تلفنی برای تأیید به پزشک ارسال می‌شود و پرداخت آنلاین ندارد.', 'An online consultation booked by phone goes to the dentist to confirm; no online payment is taken.'],
   outsideVideoHours: ['این زمان خارج از ساعات مشاوره آنلاین این پزشک است.', 'This time is outside the dentist’s online consultation hours.'],
   adminAlerted: ['به مدیر اطلاع داده شد', 'Admin alerted'],
   paidRef: ['پرداخت شد · کد پیگیری {ref}', 'Paid · ref {ref}'],
@@ -564,6 +564,93 @@ const dict = {
   undo: ['برگرداندن', 'Undo'],
   clearMarks: ['پاک کردن علامت‌ها', 'Clear marks'],
   enterText: ['متن یادداشت:', 'Note text:'],
+
+  // Consultation types
+  mode_inPerson: ['حضوری', 'In person'],
+  mode_video: ['تماس ویدیویی', 'Video call'],
+  mode_phone: ['تماس تلفنی', 'Phone call'],
+  mode_chat: ['گفتگوی متنی', 'Chat'],
+  modeSub_inPerson: ['در کلینیک', 'At the clinic'],
+  modeSub_video: ['پزشک را می‌بینید و اسناد را با هم مرور می‌کنید', 'See the dentist and go through your documents together'],
+  modeSub_phone: ['پزشک در زمان نوبت با شما تماس می‌گیرد', 'The dentist calls you at the appointment time'],
+  modeSub_chat: ['پیام و عکس با پزشک ردوبدل می‌کنید', 'Message the dentist and send photos'],
+  feeLabel: ['هزینه: {fee}', 'Fee: {fee}'],
+  fee: ['هزینه', 'Fee'],
+  xrayNoticeTitle: ['بارگذاری رادیوگرافی توصیه می‌شود', 'Uploading an X-ray is recommended'],
+  xrayNotice: ['اگر رادیوگرافی (پانورامیک، پری‌اپیکال یا بایت‌وینگ) یا عکس از دندان‌ها دارید، آن را در مرحله «جزئیات» بارگذاری کنید. پزشک پیش از مشاوره آن را می‌بیند و در حین مشاوره روی آن برای شما توضیح می‌نویسد و رسم می‌کند.', 'If you have an X-ray (panoramic, periapical or bitewing) or photos of your teeth, upload them in the Details step. The dentist sees them before the consultation and draws on them to explain things during it.'],
+  attachXray: ['رادیوگرافی و عکس دندان‌ها', 'X-rays and photos of your teeth'],
+  attachHint: ['عکس یا اسکن فیلم رادیوگرافی، یا فایل تصویری آن', 'A photo or scan of the X-ray film, or its image file'],
+  addXray: ['افزودن رادیوگرافی', 'Add an X-ray'],
+  addPhoto: ['افزودن عکس دندان', 'Add a photo'],
+  noXrayWarn: ['رادیوگرافی پیوست نشده است. پیوست آن به پزشک کمک می‌کند دقیق‌تر راهنمایی کند.', 'No X-ray attached. Attaching one helps the dentist advise you more precisely.'],
+  attachments: ['پیوست‌ها', 'Attachments'],
+  recommended: ['توصیه می‌شود', 'Recommended'],
+  filesAttached: ['{n} فایل پیوست', '{n} file(s) attached'],
+  removeFile: ['حذف فایل', 'Remove file'],
+
+  // Consultation room
+  consultRoom: ['اتاق مشاوره', 'Consultation room'],
+  openConsult: ['ورود به مشاوره', 'Open consultation'],
+  openChat: ['ورود به گفتگو', 'Open chat'],
+  dentistWillCall: ['{name} در زمان نوبت با شماره شما تماس می‌گیرد', '{name} will call you at the appointment time'],
+  yourNumber: ['شماره شما', 'Your number'],
+  callPatient: ['تماس با بیمار', 'Call the patient'],
+  phoneConsultHint: ['از تلفن مطب یا تلفن همراه خود تماس بگیرید. در همین صفحه اسناد را به بیمار نشان دهید و روی آن‌ها رسم کنید.', 'Call from the clinic phone or your mobile. Use this page to show documents to the patient and draw on them.'],
+  phoneConsultPatientHint: ['تلفن خود را در دسترس نگه دارید. در طول تماس، اسنادی که پزشک نشان می‌دهد همین‌جا دیده می‌شوند.', 'Keep your phone nearby. During the call, documents the dentist shows appear here.'],
+  endConsult: ['پایان مشاوره', 'End consultation'],
+  endConsultConfirm: ['مشاوره پایان یابد؟ گفتگوی پیگیری تا {h} ساعت برای بیمار باز می‌ماند.', 'End the consultation? The follow-up chat stays open for the patient for {h} hours.'],
+  leave: ['خروج', 'Leave'],
+  consultEnded: ['مشاوره پایان یافت', 'Consultation ended'],
+  followUpUntil: ['تا {when} می‌توانید با {name} گفتگو کنید.', 'You can message {name} until {when}.'],
+  followUpChat: ['گفتگوی پیگیری', 'Follow-up chat'],
+  chatClosedNote: ['این گفتگو {when} بسته شد. برای سؤال جدید، مشاوره جدیدی رزرو کنید.', 'This chat closed on {when}. Book a new consultation for new questions.'],
+  chatNotYet: ['گفتگو {when} باز می‌شود.', 'The chat opens {when}.'],
+  chatOpenUntil: ['گفتگو تا {when} باز است', 'Chat open until {when}'],
+  consultChat: ['گفتگوی مشاوره', 'Consultation chat'],
+  chatConsultHint: ['سؤال خود را بنویسید یا عکس بفرستید. اسنادی که پزشک نشان می‌دهد بالای گفتگو دیده می‌شوند.', 'Write your question or send a photo. Documents the dentist shows appear above the chat.'],
+  dentistChatNote: ['گفتگو با پزشک از طریق مشاوره آنلاین (متنی، تلفنی یا ویدیویی) و تا {h} ساعت پس از آن ممکن است. برای سایر سؤالات به پذیرش پیام دهید.', 'You can chat with a dentist through an online consultation (chat, phone or video) and for {h} hours after it. For anything else, message the front desk.'],
+  bookConsult: ['رزرو مشاوره آنلاین', 'Book an online consultation'],
+  suggestPlan: ['پیشنهاد طرح درمان', 'Suggest a treatment plan'],
+  suggestedInConsult: ['پیشنهادشده در مشاوره آنلاین {date}', 'Suggested in the online consultation on {date}'],
+  fromFindings: ['افزودن از مشکلات ثبت‌شده', 'Add from recorded problems'],
+  sentWithRequest: ['ارسالی با درخواست', 'Sent with the request'],
+  photoSent: ['📷 عکس', '📷 Photo'],
+
+  // Chart findings
+  findingsTitle: ['مشکلات و تفاوت‌ها', 'Problems and differences'],
+  problems: ['مشکلات', 'Problems'],
+  differences: ['تفاوت با نمودار', 'Differences from the chart'],
+  differencesHint: ['جاهایی که دهان بیمار با آنچه نمودار نشان می‌دهد فرق دارد.', 'Where the patient’s mouth differs from what the chart shows.'],
+  addFinding: ['ثبت مشکل یا تفاوت', 'Add a problem or difference'],
+  findingKind: ['مورد', 'Finding'],
+  severity: ['شدت', 'Severity'],
+  sev_mild: ['خفیف', 'Mild'],
+  sev_moderate: ['متوسط', 'Moderate'],
+  sev_severe: ['شدید', 'Severe'],
+  markResolved: ['برطرف شد', 'Mark resolved'],
+  findingResolved: ['برطرف‌شده', 'Resolved'],
+  pickTooth: ['روی یک دندان بزنید تا برای آن مشکل یا تفاوت ثبت کنید.', 'Tap a tooth to record a problem or difference on it.'],
+  noFindings: ['موردی ثبت نشده است.', 'Nothing recorded.'],
+  surfacesHint: ['سطح‌های درگیر را در نمای جونده انتخاب کنید', 'Pick the affected surfaces in the occlusal view'],
+  differsLegend: ['متفاوت با نمودار', 'Differs from chart'],
+  cavityLegend: ['پوسیدگی', 'Decay'],
+  newBadge: ['جدید', 'New'],
+  updateChart: ['به‌روزرسانی نمودار دندان‌ها', 'Update the dental chart'],
+  findingSaved: ['روی نمودار ثبت شد', 'Added to the chart'],
+
+  // Sign-up
+  signUpTitle: ['ثبت‌نام بیمار جدید', 'New patient sign-up'],
+  notRegistered: ['این شماره ثبت نشده است. برای ساخت حساب، نام و نام خانوادگی خود را وارد کنید.', 'This number is not registered. Enter your first and last name to create an account.'],
+  firstName: ['نام', 'First name'],
+  lastName: ['نام خانوادگی', 'Last name'],
+  signUpSend: ['ثبت‌نام و دریافت کد', 'Sign up and get a code'],
+  newPatientHint: ['بیمار جدید هستید؟ شماره موبایل خود را وارد کنید تا ثبت‌نام کنید.', 'New patient? Enter your mobile number to sign up.'],
+  signedUp: ['حساب شما ساخته شد', 'Your account is ready'],
+
+  // Settings
+  phoneFeePct: ['هزینه مشاوره تلفنی (درصد هزینه ویدیویی)', 'Phone consultation fee (% of video fee)'],
+  chatFeePct: ['هزینه مشاوره متنی (درصد هزینه ویدیویی)', 'Chat consultation fee (% of video fee)'],
+  followUpH: ['گفتگوی پیگیری پس از مشاوره (ساعت)', 'Follow-up chat after a consultation (hours)'],
   sharingNow: ['در حال نمایش', 'Showing now'],
   marksFromVisit: ['یادداشت‌های پزشک در جلسه ویدیویی', 'Your dentist’s marks from the video visit'],
   showMarks: ['نمایش علامت‌ها', 'Show marks'],
@@ -616,6 +703,18 @@ const docKinds: Record<DocKind, [string, string]> = {
   lab: ['گزارش لابراتوار', 'Lab report'], upload: ['بارگذاری‌شده', 'Uploaded'], form: ['فرم', 'Form'],
 };
 export const docKindLabel = (k: DocKind, lang: Lang) => docKinds[k][lang === 'fa' ? 0 : 1];
+
+export const modeLabel = (m: ApptMode, lang: Lang) => t(lang, `mode_${m}` as TKey);
+
+const findingKinds: Record<FindingKind, [string, string]> = {
+  cavity: ['پوسیدگی', 'Cavity'], crack: ['ترک', 'Crack'], fracture: ['شکستگی', 'Fracture'], abscess: ['آبسه / عفونت', 'Abscess / infection'],
+  gumDisease: ['بیماری لثه', 'Gum disease'], recession: ['تحلیل لثه', 'Gum recession'], wear: ['سایش', 'Wear'], sensitivity: ['حساسیت', 'Sensitivity'],
+  mobility: ['لقی دندان', 'Loose tooth'], stain: ['تغییر رنگ', 'Staining'], impacted: ['نهفته', 'Impacted'], other: ['سایر', 'Other'],
+  missing: ['غایب (در نمودار نیست)', 'Missing (not on chart)'], extra: ['دندان اضافه', 'Extra tooth'], rotated: ['چرخیده', 'Rotated'],
+  misaligned: ['نامرتب / جابه‌جا', 'Out of line'], unrecordedWork: ['درمان ثبت‌نشده (پرکردگی، روکش…)', 'Unrecorded work (filling, crown…)'], retainedPrimary: ['دندان شیری باقی‌مانده', 'Retained baby tooth'],
+};
+export const findingLabel = (k: FindingKind, lang: Lang) => findingKinds[k][lang === 'fa' ? 0 : 1];
+export const severityLabel = (s: Severity, lang: Lang) => t(lang, `sev_${s}` as TKey);
 
 const notifKinds: Record<NotifKind, [string, string]> = {
   booking: ['نوبت', 'Booking'], bookingUpdate: ['نوبت', 'Booking'], chat: ['پیام', 'Message'], chatEscalation: ['گفتگوی بی‌پاسخ', 'Unanswered chat'],

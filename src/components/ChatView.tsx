@@ -1,11 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Paperclip, Send, CheckCheck, Check, ArrowRight, ArrowLeft, FileText, AlertCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Paperclip, Send, CheckCheck, Check, ArrowRight, ArrowLeft, FileText, AlertCircle, Lock, Clock } from 'lucide-react';
 import { useDB } from '../data/store';
-import { markThreadRead, sendMessage, setThread } from '../data/api';
+import { addDocument, consultChatWindow, markThreadRead, sendMessage, setThread, threadWritable } from '../data/api';
 import { useSession, useT } from '../lib/session';
-import { Avatar, Badge, Select, cx, Empty } from './ui';
+import { Avatar, Badge, Select, cx, Empty, toast } from './ui';
 import { fmtDate, fmtTime, relTime } from '../lib/format';
-import type { ChatThread } from '../data/types';
+import { modeLabel } from '../lib/i18n';
+import { readImage } from '../lib/image';
+import { ModeIcon, serviceName } from './appointments';
+import type { ChatMessage, ChatThread, DB } from '../data/types';
+
+/** Image in a message: stored inline, or (consultation chats) as one of the patient's documents. */
+export const attachmentSrc = (db: DB, att: NonNullable<ChatMessage['attachment']>) => att.dataUrl ?? (att.docId ? db.documents.find((d) => d.id === att.docId)?.dataUrl : undefined);
+
+/** Sends a file in a thread. In a consultation chat, images are saved to the patient's documents so the dentist can show them and draw on them. */
+export async function sendFile(db: DB, th: ChatThread, from: string, f: File, text = '') {
+  if (f.type.startsWith('image/')) {
+    let dataUrl: string;
+    try { dataUrl = await readImage(f); } catch { return false; }
+    if (th.appointmentId) {
+      const fromStaff = db.users.find((u) => u.id === from)?.role !== 'patient';
+      const docId = addDocument({ patientId: th.patientId, kind: 'upload', title: { fa: f.name, en: f.name }, date: new Date().toISOString(), dataUrl, mime: 'image/jpeg', uploadedBy: fromStaff ? 'staff' : 'patient', appointmentId: th.appointmentId });
+      return sendMessage(th.id, from, text, { name: f.name, kind: 'image', docId });
+    }
+    return sendMessage(th.id, from, text, { name: f.name, dataUrl, kind: 'image' });
+  }
+  if (f.size > 1_000_000) return sendMessage(th.id, from, text, { name: f.name, kind: 'file' });
+  return new Promise<boolean>((res) => { const r = new FileReader(); r.onload = () => res(!!sendMessage(th.id, from, text, { name: f.name, dataUrl: String(r.result), kind: 'file' })); r.readAsDataURL(f); });
+}
 
 const typingChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dn-typing') : null;
 
@@ -47,6 +70,15 @@ export function ChatView({ threads, staff, header, initialId }: { threads: ChatT
   const nameOf = (id: string) => db.users.find((u) => u.id === id);
 
   const threadTitle = (th: ChatThread) => staff ? L(nameOf(th.patientId)?.name) : th.channel === 'dentist' ? L(nameOf(th.dentistId ?? '')?.name) : t('channelReception');
+  const apptOf = (th: ChatThread) => (th.appointmentId ? db.appointments.find((a) => a.id === th.appointmentId) : undefined);
+  const subjectOf = (th: ChatThread) => {
+    const a = apptOf(th);
+    return a ? `${L(serviceName(db, a.service))} · ${modeLabel(a.mode, lang)} · ${fmtDate(a.start, lang)}` : th.subject;
+  };
+  const writable = active ? threadWritable(db, active) : false;
+  const activeAppt = active ? apptOf(active) : undefined;
+  const win = activeAppt ? consultChatWindow(db, activeAppt) : undefined;
+  const when = (ms: number) => `${fmtDate(new Date(ms).toISOString(), lang)} ${fmtTime(new Date(ms).toISOString(), lang)}`;
 
   return (
     <div className="grid md:grid-cols-[320px_1fr] h-[calc(100vh-12rem)] min-h-[480px] rounded-4xl overflow-hidden bg-white/90 dark:bg-ink-900/80 ring-1 ring-ink-100 dark:ring-ink-800 shadow-soft">
@@ -71,7 +103,7 @@ export function ChatView({ threads, staff, header, initialId }: { threads: ChatT
                     <span className="font-semibold text-sm truncate">{threadTitle(th)}</span>
                     {last && <span className="text-[10px] text-ink-400 shrink-0">{relTime(last.at, lang)}</span>}
                   </span>
-                  <span className="block text-xs text-ink-500 truncate">{th.subject}</span>
+                  <span className="flex items-center gap-1 text-xs text-ink-500 truncate">{apptOf(th) && <ModeIcon mode={apptOf(th)!.mode} />}{subjectOf(th)}</span>
                   <span className="flex items-center gap-1.5 mt-1">
                     <span className="text-xs text-ink-400 truncate flex-1">{last?.text || (last?.attachment ? '📎 ' + last.attachment.name : '')}</span>
                     {unread > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-brand-600 text-white text-[10px] grid place-items-center">{unread}</span>}
@@ -93,7 +125,7 @@ export function ChatView({ threads, staff, header, initialId }: { threads: ChatT
               <button className="md:hidden p-1.5 -ms-1.5" onClick={() => setMobileShowThread(false)}><Back size={20} /></button>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold truncate">{threadTitle(active)}</p>
-                <p className="text-xs text-ink-500 truncate">{active.subject}{typing && <span className="text-brand-600 ms-2">· {t('typing')}</span>}</p>
+                <p className="text-xs text-ink-500 truncate">{subjectOf(active)}{typing && <span className="text-brand-600 ms-2">· {t('typing')}</span>}</p>
               </div>
               {staff && (
                 <div className="flex items-center gap-2">
@@ -122,8 +154,8 @@ export function ChatView({ threads, staff, header, initialId }: { threads: ChatT
                       <div className={cx('max-w-[78%] rounded-3xl px-4 py-2.5 shadow-sm', isMe ? 'bg-gradient-to-br from-brand-500 to-brand-700 text-white rounded-ee-md' : 'bg-white dark:bg-ink-800 ring-1 ring-ink-100 dark:ring-ink-700 rounded-es-md')}>
                         {!isMe && !staff && author && <p className="text-[11px] font-semibold text-brand-600 dark:text-brand-300 mb-0.5">{L(author.name)}</p>}
                         {staff && isMe && author && m.from !== user?.id && <p className="text-[11px] font-semibold text-brand-100 mb-0.5">{L(author.name)}</p>}
-                        {m.attachment && (m.attachment.kind === 'image' && m.attachment.dataUrl
-                          ? <img src={m.attachment.dataUrl} alt={m.attachment.name} className="rounded-2xl max-h-52 mb-1.5" />
+                        {m.attachment && (m.attachment.kind === 'image' && attachmentSrc(db, m.attachment)
+                          ? <img src={attachmentSrc(db, m.attachment)} alt={m.attachment.name} className="rounded-2xl max-h-52 mb-1.5" />
                           : <span className="flex items-center gap-2 text-sm mb-1"><FileText size={16} />{m.attachment.name}</span>)}
                         {m.text && <p className="text-sm whitespace-pre-wrap leading-relaxed">{m.text}</p>}
                         <span className={cx('flex items-center gap-1 justify-end text-[10px] mt-1', isMe ? 'text-brand-100' : 'text-ink-400')}>
@@ -141,14 +173,19 @@ export function ChatView({ threads, staff, header, initialId }: { threads: ChatT
               )}
               <div ref={endRef} />
             </div>
-            <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-end gap-2 p-3 border-t border-ink-100 dark:border-ink-800">
+            {activeAppt && win && (
+              <div className={cx('flex flex-wrap items-center gap-2 px-4 py-2.5 text-xs border-t', writable ? 'bg-brand-50/70 dark:bg-brand-900/20 text-brand-800 dark:text-brand-200 border-brand-100 dark:border-brand-900/40' : 'bg-ink-50 dark:bg-ink-800/60 text-ink-600 dark:text-ink-300 border-ink-100 dark:border-ink-800')} data-testid="consult-chat-window">
+                {writable ? <Clock size={14} /> : <Lock size={14} />}
+                <span className="flex-1">{writable ? t('chatOpenUntil', { when: when(win.closes) }) : Date.now() < win.opens ? t('chatNotYet', { when: when(win.opens) }) : t('chatClosedNote', { when: when(win.closes) })}</span>
+                {!writable && !staff && Date.now() >= win.closes && <Link to="/book" className="font-semibold text-brand-600 hover:underline">{t('bookConsult')}</Link>}
+              </div>
+            )}
+            {writable && <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-end gap-2 p-3 border-t border-ink-100 dark:border-ink-800">
               <label className="p-2.5 rounded-xl text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer" title={t('upload')}>
                 <Paperclip size={20} />
-                <input type="file" className="hidden" onChange={(e) => {
-                  const f = e.target.files?.[0]; if (!f) return;
-                  if (f.size > 1_000_000) { send({ name: f.name, kind: 'file' }); return; }
-                  const r = new FileReader(); r.onload = () => send({ name: f.name, dataUrl: String(r.result), kind: f.type.startsWith('image/') ? 'image' : 'file' }); r.readAsDataURL(f);
-                  e.target.value = '';
+                <input type="file" className="hidden" onChange={async (e) => {
+                  const f = e.target.files?.[0]; e.target.value = ''; if (!f || !user) return;
+                  if (!(await sendFile(db, active, user.id, f, draft.trim()))) toast(t('tooLarge'), 'warn'); else setDraft('');
                 }} />
               </label>
               <textarea value={draft} rows={1} placeholder={t('typeMessage')}
@@ -161,7 +198,7 @@ export function ChatView({ threads, staff, header, initialId }: { threads: ChatT
               <button type="submit" disabled={!draft.trim()} className="h-11 w-11 grid place-items-center rounded-2xl bg-brand-600 text-white disabled:opacity-40 shadow-glow">
                 <Send size={18} className="rtl:-scale-x-100" />
               </button>
-            </form>
+            </form>}
           </>
         )}
       </div>

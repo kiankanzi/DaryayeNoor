@@ -1,14 +1,14 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Bell, CalendarPlus, ClipboardList, HeartPulse, MessagesSquare, ScanLine, Smile, Sparkles, Wallet, Clock, Video, MapPin, Stethoscope } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, CalendarPlus, ClipboardList, HeartPulse, MessagesSquare, ScanLine, Smile, Sparkles, Wallet, Clock, Stethoscope } from 'lucide-react';
 import { useDB } from '../../data/store';
 import { usePatientId, useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, CardHeader, Empty } from '../../components/ui';
-import { JoinButton, PayButton, serviceName } from '../../components/appointments';
+import { JoinButton, ModeIcon, PayButton, serviceName } from '../../components/appointments';
 import { fmtDate, fmtMoney, fmtNum, fmtTime, relTime } from '../../lib/format';
 import { ToothChart } from '../../components/teeth/ToothChart';
 import { toothStates } from '../../lib/teeth';
 import { useMemo } from 'react';
-import { notifKindLabel } from '../../lib/i18n';
+import { modeLabel, notifKindLabel } from '../../lib/i18n';
 
 export function PatientHome() {
   const pid = usePatientId();
@@ -66,7 +66,7 @@ export function PatientHome() {
                 <div className="flex flex-wrap gap-x-5 gap-y-2 mt-3 text-sm text-brand-50">
                   <span className="inline-flex items-center gap-1.5"><CalendarPlus size={16} />{fmtDate(next.start, lang, 'long')}</span>
                   <span className="inline-flex items-center gap-1.5"><Clock size={16} />{fmtTime(next.start, lang)}</span>
-                  <span className="inline-flex items-center gap-1.5">{next.mode === 'video' ? <Video size={16} /> : <MapPin size={16} />}{next.mode === 'video' ? t('video') : t('inPerson')}</span>
+                  <span className="inline-flex items-center gap-1.5"><ModeIcon mode={next.mode} size={16} />{modeLabel(next.mode, lang)}</span>
                 </div>
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                   {dentist && <span className="inline-flex items-center gap-2 rounded-2xl bg-white/15 px-3 py-2 text-sm backdrop-blur"><Avatar name={dentist.name} hue={dentist.avatarHue} size={28} />{L(dentist.name)}</span>}

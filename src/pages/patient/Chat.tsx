@@ -1,22 +1,29 @@
 import { useState } from 'react';
-import { MessagesSquare, Plus } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { MessagesSquare, Plus, Info } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { createThread } from '../../data/api';
+import { consultChatWindow, createThread } from '../../data/api';
 import { usePatientId, useT } from '../../lib/session';
-import { Button, Field, Input, Modal, PageHeader, Select, Textarea, toast } from '../../components/ui';
+import { Button, Field, Input, Modal, PageHeader, Textarea, toast } from '../../components/ui';
 import { ChatView } from '../../components/ChatView';
+import { fmtNum } from '../../lib/format';
 
 export function PatientChat() {
   const pid = usePatientId();
-  const { t, L } = useT();
+  const { t, lang } = useT();
   const db = useDB((d) => d);
-  const threads = db.threads.filter((th) => th.patientId === pid)
+  const [params] = useSearchParams();
+  const initial = params.get('thread') ?? undefined;
+  // Consultation chats appear once they open (10 minutes before the start) or once they have messages.
+  const visible = (id: string, apptId?: string) => {
+    if (!apptId) return true;
+    const a = db.appointments.find((x) => x.id === apptId);
+    return !!a && (db.messages.some((m) => m.threadId === id) || Date.now() >= consultChatWindow(db, a).opens);
+  };
+  const threads = db.threads.filter((th) => th.patientId === pid && visible(th.id, th.appointmentId))
     .sort((a, b) => lastAt(b.id).localeCompare(lastAt(a.id)));
   function lastAt(id: string) { const m = db.messages.filter((x) => x.threadId === id); return m[m.length - 1]?.at ?? ''; }
   const [open, setOpen] = useState(false);
-  const [channel, setChannel] = useState<'reception' | 'dentist'>('reception');
-  const patient = db.patients.find((p) => p.id === pid);
-  const [dentistId, setDentistId] = useState(patient?.primaryDentistId ?? '');
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');
   const [key, setKey] = useState(0);
@@ -24,26 +31,15 @@ export function PatientChat() {
   return (
     <div>
       <PageHeader title={t('chatTitle')} icon={<MessagesSquare size={22} />} action={<Button icon={<Plus size={16} />} onClick={() => setOpen(true)}>{t('newConversation')}</Button>} />
-      <ChatView key={key} threads={threads} />
-      <Modal open={open} onClose={() => setOpen(false)} title={t('newConversation')}
+      <p className="flex gap-2 text-xs text-ink-500 mb-3"><Info size={14} className="shrink-0" />{t('dentistChatNote', { h: fmtNum(db.settings.followUpChatHours, lang) })}</p>
+      <ChatView key={key + (initial ?? '')} threads={threads} initialId={initial} />
+      {/* New conversations go to the front desk; chatting with a dentist happens through an online consultation. */}
+      <Modal open={open} onClose={() => setOpen(false)} title={`${t('newConversation')} — ${t('channelReception')}`}
         footer={<Button disabled={!subject.trim() || !text.trim()} onClick={() => {
-          createThread(pid, channel, subject.trim(), text.trim(), channel === 'dentist' ? dentistId : undefined);
+          createThread(pid, 'reception', subject.trim(), text.trim());
           setOpen(false); setSubject(''); setText(''); setKey((k) => k + 1); toast(t('send'));
         }}>{t('send')}</Button>}>
         <div className="space-y-4">
-          <Field label={t('sendTo')}>
-            <Select value={channel} onChange={(e) => setChannel(e.target.value as 'reception' | 'dentist')}>
-              <option value="reception">{t('channelReception')}</option>
-              <option value="dentist">{t('channelDentist')}</option>
-            </Select>
-          </Field>
-          {channel === 'dentist' && (
-            <Field label={t('dentist')}>
-              <Select value={dentistId} onChange={(e) => setDentistId(e.target.value)}>
-                {db.dentists.filter((d) => !patient?.careTeam.length || patient.careTeam.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{L(db.users.find((u) => u.id === d.id)?.name)}</option>)}
-              </Select>
-            </Field>
-          )}
           <Field label={t('subject')}><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>
           <Field label={t('typeMessage')}><Textarea value={text} onChange={(e) => setText(e.target.value)} /></Field>
         </div>

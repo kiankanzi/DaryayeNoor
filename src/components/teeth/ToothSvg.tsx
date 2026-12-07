@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { buccalGeom, implantGeom, occlusalGeom, surfaceZones } from '../../lib/toothGeometry';
-import { COLORS, emptyState, type ToothState } from '../../lib/teeth';
+import { CAVITY_COLOR, COLORS, emptyState, type ToothState } from '../../lib/teeth';
 import type { Surface } from '../../data/types';
 
 /** Shared gradients/filters. Render once inside each <svg>. `p` prefixes ids so several SVGs can coexist. */
@@ -127,6 +127,11 @@ export const BuccalTooth = memo(function BuccalTooth({ fdi, state = emptyState()
           {state.fillings.map((s) => <FillingPatch key={s} s={s} hw={hw} ch={g.ch} color={X ? X.fill : COLORS.filling} />)}
         </g>
       )}
+      {!X && !state.crown && state.cavities.length > 0 && (
+        <g clipPath={`url(#${clip})`}>
+          {state.cavities.map((s) => <FillingPatch key={s} s={s} hw={hw} ch={g.ch} color={CAVITY_COLOR} />)}
+        </g>
+      )}
       {state.sealant && !state.crown && (
         <g clipPath={`url(#${clip})`}><rect x={-hw} y={g.ch * 0.9} width={g.w} height={g.ch * 0.2} fill={X ? '#cfcfcf' : COLORS.sealant} opacity={0.85} /></g>
       )}
@@ -193,6 +198,7 @@ export const OcclusalTooth = memo(function OcclusalTooth({ fdi, state = emptySta
   const inner = `scale(0.5)`;
   const zoneFill = (s: Surface) =>
     activeSurfaces?.includes(s) ? 'rgba(139,92,246,0.55)'
+      : state.cavities.includes(s) && !state.crown ? CAVITY_COLOR
       : state.fillings.includes(s) && !state.crown ? COLORS.filling
         : s === 'B' && state.veneer ? COLORS.veneer : 'transparent';
 

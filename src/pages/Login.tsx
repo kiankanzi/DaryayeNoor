@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Lock, MessageSquareText, Phone, RotateCcw, ShieldCheck, Stethoscope, Headset, UserRound, KeyRound } from 'lucide-react';
 import { useSession, useT } from '../lib/session';
 import { useDB, resetDemo } from '../data/store';
+import { registerPatient } from '../data/api';
 import { Avatar, Badge, Button, Card, Input, cx, toast } from '../components/ui';
 import { LangSwitch, ThemeSwitch } from '../components/Layout';
 import { roleLabel } from '../lib/i18n';
@@ -44,20 +45,30 @@ export function PatientLogin() {
   const { t, L } = useT();
   const patients = useDB((db) => db.users.filter((u) => u.active && u.role === 'patient'));
   const [phone, setPhone] = useState('');
-  const [stage, setStage] = useState<'phone' | 'code'>('phone');
+  const [stage, setStage] = useState<'phone' | 'signup' | 'code'>('phone');
   const [code, setCode] = useState('');
-  const [sent, setSent] = useState<{ code: string; user: User } | null>(null);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  // A known number signs in; a new number signs up with first and last name. Either way the SMS code is checked first.
+  const [sent, setSent] = useState<{ code: string; phone: string; user?: User; signup?: { firstName: string; lastName: string } } | null>(null);
   const Arrow = lang === 'fa' ? ArrowLeft : ArrowRight;
+  const newCode = () => String(Math.floor(10000 + Math.random() * 90000));
 
   const sendCode = () => {
     const u = patients.find((x) => normPhone(x.phone) === normPhone(phone));
-    if (!u) { toast(t('notPatient'), 'warn'); return; }
-    const c = String(Math.floor(10000 + Math.random() * 90000));
-    setSent({ code: c, user: u }); setCode(''); setStage('code');
+    if (!u) { setStage('signup'); return; }
+    setSent({ code: newCode(), phone: u.phone, user: u }); setCode(''); setStage('code');
+  };
+  const signUp = () => {
+    if (!firstName.trim() || !lastName.trim()) return;
+    setSent({ code: newCode(), phone: normPhone(phone), signup: { firstName: firstName.trim(), lastName: lastName.trim() } }); setCode(''); setStage('code');
   };
   const verify = () => {
-    if (sent && normPhone(code) === sent.code) login(sent.user.id);
-    else toast(t('wrongCode'), 'warn');
+    if (!sent || normPhone(code) !== sent.code) { toast(t('wrongCode'), 'warn'); return; }
+    if (sent.user) { login(sent.user.id); return; }
+    const id = registerPatient({ ...sent.signup!, phone: sent.phone });
+    toast(t('signedUp'));
+    login(id);
   };
 
   const featured: { id: string; note: [string, string] }[] = [
@@ -100,13 +111,26 @@ export function PatientLogin() {
               <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); sendCode(); }}>
                 <div className="relative">
                   <Phone size={16} className="absolute top-1/2 -translate-y-1/2 start-3 text-ink-400" />
-                  <Input dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxxx" value={phone} onChange={(e) => setPhone(e.target.value)} className="ps-9 text-lg tracking-wide font-en" />
+                  <Input dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxxx" value={phone} onChange={(e) => setPhone(e.target.value)} className="ps-9 text-lg tracking-wide font-en" aria-label={t('phone')} />
                 </div>
                 <Button className="w-full" disabled={normPhone(phone).length < 10} icon={<MessageSquareText size={16} />}>{t('sendCode')}</Button>
+                <p className="text-xs text-ink-500">{t('newPatientHint')}</p>
+              </form>
+            ) : stage === 'signup' ? (
+              <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); signUp(); }} data-testid="signup-form">
+                <p className="text-sm font-semibold">{t('signUpTitle')}</p>
+                <p className="text-xs rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-800 dark:text-brand-200 px-3 py-2">{t('notRegistered')}</p>
+                <p className="text-sm" dir="ltr">{toDigits(normPhone(phone), lang)}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block"><span className="text-xs text-ink-500">{t('firstName')}</span><Input required autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="mt-1" /></label>
+                  <label className="block"><span className="text-xs text-ink-500">{t('lastName')}</span><Input required autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className="mt-1" /></label>
+                </div>
+                <Button className="w-full" disabled={!firstName.trim() || !lastName.trim()} icon={<MessageSquareText size={16} />}>{t('signUpSend')}</Button>
+                <button type="button" onClick={() => setStage('phone')} className="text-xs text-brand-600 hover:underline">{t('changeNumber')}</button>
               </form>
             ) : (
               <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); verify(); }}>
-                <p className="text-sm text-ink-600 dark:text-ink-300">{t('otpSent', { phone: toDigits(sent!.user.phone, lang) })}</p>
+                <p className="text-sm text-ink-600 dark:text-ink-300">{t('otpSent', { phone: toDigits(sent!.phone, lang) })}</p>
                 <p className="text-xs rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 px-3 py-2">{t('otpDemo', { code: toDigits(sent!.code, lang) })}</p>
                 <Input dir="ltr" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={5} placeholder="•••••" value={code} onChange={(e) => setCode(e.target.value)} className="text-center text-2xl tracking-[0.6em] font-en" />
                 <Button className="w-full" disabled={normPhone(code).length !== 5}>{t('verify')}</Button>

@@ -1,12 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, CalendarPlus, ChevronLeft, ChevronRight, Video, Building2, Sparkles, ImagePlus, CheckCircle2 } from 'lucide-react';
+import { Check, CalendarPlus, ChevronLeft, ChevronRight, Video, Building2, Sparkles, ImagePlus, CheckCircle2, Phone, MessageSquareText, ScanLine, X, AlertTriangle } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { freeSlots, requestAppointment } from '../../data/api';
+import { consultFee, freeSlots, isOnline, requestAppointment, type Attachment } from '../../data/api';
 import { usePatientId, useSession, useT } from '../../lib/session';
-import { Avatar, Badge, Button, Card, Field, PageHeader, Textarea, cx } from '../../components/ui';
-import { addDays, fmtDate, fmtDayNum, fmtNum, fmtTime, fmtWeekday, startOfDay } from '../../lib/format';
+import { Avatar, Badge, Button, Card, Field, PageHeader, Textarea, cx, toast } from '../../components/ui';
+import { addDays, fmtDate, fmtDayNum, fmtMoney, fmtNum, fmtTime, fmtWeekday, startOfDay } from '../../lib/format';
+import { modeLabel } from '../../lib/i18n';
+import { readImage } from '../../lib/image';
 import type { ApptMode, ServiceId } from '../../data/types';
+
+export const MODE_ICON: Record<ApptMode, typeof Video> = { inPerson: Building2, video: Video, phone: Phone, chat: MessageSquareText };
+const MODES: ApptMode[] = ['inPerson', 'video', 'phone', 'chat'];
 
 const SVC_ICON: Partial<Record<ServiceId, string>> = {
   checkup: '🩺', emergency: '⚡', implant: '🔩', ortho: '😁', cosmetic: '✨', laminate: '💎', bleaching: '🤍', rootCanal: '🦷',
@@ -28,7 +33,15 @@ export function Book() {
   const [mode, setMode] = useState<ApptMode>('inPerson');
   const [reason, setReason] = useState('');
   const [pain, setPain] = useState(0);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const online = isOnline(mode);
+  const hasXray = files.some((f) => f.xray);
+  const addFiles = async (list: FileList | null, xray: boolean) => {
+    for (const f of Array.from(list ?? [])) {
+      try { const dataUrl = await readImage(f); setFiles((x) => [...x, { name: f.name, dataUrl, mime: 'image/jpeg', xray }]); }
+      catch { toast(t('tooLarge'), 'warn'); }
+    }
+  };
   const [done, setDone] = useState(false);
 
   const team = db.patients.find((p) => p.id === pid)?.careTeam ?? [];
@@ -44,7 +57,7 @@ export function Book() {
     return Array.from(map.entries()).sort((a, b) => a[0] - b[0]).map(([ts, id]) => ({ at: new Date(ts), dentistId: id }));
   };
   const slots = slotsFor(day);
-  const open = (d: Date) => mode === 'video'
+  const open = (d: Date) => online
     ? (dentistId === 'any' ? dentists : dentists.filter((x) => x.id === dentistId)).some((x) => x.videoHours.some((h) => h.day === d.getDay()))
     : db.settings.hours.some((h) => h.day === d.getDay());
 
@@ -57,10 +70,10 @@ export function Book() {
       <Card className="max-w-xl mx-auto p-8 text-center animate-fade-up">
         <div className="mx-auto grid place-items-center h-16 w-16 rounded-3xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={34} /></div>
         <h2 className="text-xl font-bold mt-4">{t('bookingSent')}</h2>
-        <p className="text-ink-500 mt-2 text-sm">{mode === 'video' ? t('videoSentSub') : t('bookingSentSub')}</p>
+        <p className="text-ink-500 mt-2 text-sm">{online ? t('videoSentSub') : t('bookingSentSub')}</p>
         <div className="mt-6 flex justify-center gap-2">
           <Link to="/appointments"><Button>{t('nav_appointments')}</Button></Link>
-          <Button variant="secondary" onClick={() => { setDone(false); setStep(0); setSlot(null); setService(null); setReason(''); setPain(0); setPhoto(null); }}>{t('nav_book')}</Button>
+          <Button variant="secondary" onClick={() => { setDone(false); setStep(0); setSlot(null); setService(null); setReason(''); setPain(0); setFiles([]); }}>{t('nav_book')}</Button>
         </div>
       </Card>
     );
@@ -104,16 +117,22 @@ export function Book() {
             {svc?.video && (
               <div className="col-span-full mt-2 rounded-3xl bg-ink-50 dark:bg-ink-800/60 p-4">
                 <p className="text-sm font-medium mb-3">{t('visitTypeQ')}</p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {(['inPerson', 'video'] as ApptMode[]).map((m) => (
-                    <button key={m} onClick={() => { setMode(m); setSlot(null); }} aria-pressed={mode === m}
-                      className={cx('p-4 rounded-2xl ring-1 text-start transition bg-white dark:bg-ink-900', mode === m ? 'ring-2 ring-brand-500' : 'ring-ink-200 dark:ring-ink-700')}>
-                      {m === 'video' ? <Video size={20} className="text-brand-600" /> : <Building2 size={20} className="text-brand-600" />}
-                      <span className="block font-medium text-sm mt-2">{t(m)}</span>
-                    </button>
-                  ))}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {MODES.map((m) => {
+                    const Icon = MODE_ICON[m];
+                    return (
+                      <button key={m} onClick={() => { setMode(m); setSlot(null); }} aria-pressed={mode === m} data-testid={`mode-${m}`}
+                        className={cx('p-4 rounded-2xl ring-1 text-start transition bg-white dark:bg-ink-900', mode === m ? 'ring-2 ring-brand-500' : 'ring-ink-200 dark:ring-ink-700')}>
+                        <Icon size={20} className="text-brand-600" />
+                        <span className="block font-medium text-sm mt-2">{modeLabel(m, lang)}</span>
+                        <span className="block text-[11px] text-ink-500 mt-0.5 leading-snug">{t(`modeSub_${m}`)}</span>
+                        {isOnline(m) && <span className="block text-xs font-semibold text-brand-700 dark:text-brand-300 mt-2">{t('feeLabel', { fee: fmtMoney(consultFee(db, svc.id, m), lang) })}</span>}
+                      </button>
+                    );
+                  })}
                 </div>
-                {mode === 'video' && <p className="text-xs text-ink-500 mt-3 leading-relaxed">{t('videoPayNote')}</p>}
+                {online && <p className="text-xs text-ink-500 mt-3 leading-relaxed">{t('videoPayNote')}</p>}
+                {online && <XrayNotice />}
               </div>
             )}
           </div>
@@ -126,7 +145,7 @@ export function Book() {
               title={t('anyDentist')} sub="" />
             {dentists.map((d) => {
               const u = db.users.find((x) => x.id === d.id)!;
-              const off = mode === 'video' && !d.videoHours.length;
+              const off = online && !d.videoHours.length;
               return (
                 <DentistOption key={d.id} selected={dentistId === d.id} disabled={off} onClick={() => { setDentistId(d.id); setSlot(null); setStep(2); }}
                   icon={<Avatar name={u.name} hue={u.avatarHue} size={48} />} title={L(u.name)} sub={off ? t('noVideoHours') : L(d.specialty)}
@@ -176,7 +195,7 @@ export function Book() {
           <div className="grid lg:grid-cols-2 gap-6">
             <div className="space-y-4">
               {!svc?.video && <p className="text-xs text-ink-500 bg-ink-50 dark:bg-ink-800 rounded-xl p-3">{t('videoConsultOnly')}</p>}
-              {mode === 'video' && <p className="text-xs text-ink-500 bg-brand-50/60 dark:bg-ink-800 rounded-xl p-3">{t('videoNote')}</p>}
+              {online && <XrayNotice />}
               <Field label={<>{t('describe')} <span className="text-ink-400">({t('optional')})</span></>}>
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
               </Field>
@@ -186,15 +205,30 @@ export function Book() {
                 <input type="range" min={0} max={10} value={pain} onChange={(e) => setPain(+e.target.value)} className="w-full accent-brand-600" />
                 <div className="flex justify-between text-lg mt-1" dir="ltr"><span>😊</span><span>😐</span><span>😣</span><span>😫</span></div>
               </Field>
-              <Field label={<>{t('attachPhoto')} <span className="text-ink-400">({t('optional')})</span></>}>
-                <label className="flex items-center gap-3 p-4 rounded-2xl ring-1 ring-dashed ring-ink-300 dark:ring-ink-600 cursor-pointer hover:bg-ink-50 dark:hover:bg-ink-800">
-                  {photo ? <img src={photo} className="h-14 w-14 rounded-xl object-cover" alt="" /> : <ImagePlus className="text-brand-500" />}
-                  <span className="text-sm text-ink-500">{t('uploadHint')}</span>
-                  <input type="file" accept="image/*" className="hidden" onChange={(e) => {
-                    const f = e.target.files?.[0]; if (!f) return;
-                    const r = new FileReader(); r.onload = () => setPhoto(String(r.result)); r.readAsDataURL(f);
-                  }} />
-                </label>
+              <Field label={<span className="flex items-center gap-2">{t('attachXray')} {online ? <Badge tone="amber">{t('recommended')}</Badge> : <span className="text-ink-400">({t('optional')})</span>}</span>}>
+                <div className="grid grid-cols-2 gap-2">
+                  {([[true, 'addXray', ScanLine], [false, 'addPhoto', ImagePlus]] as const).map(([xray, label, Icon]) => (
+                    <label key={label} className={cx('flex items-center gap-2 p-3 rounded-2xl ring-1 ring-dashed cursor-pointer text-sm transition',
+                      xray && online && !hasXray ? 'ring-amber-400 bg-amber-50/60 dark:bg-amber-900/10' : 'ring-ink-300 dark:ring-ink-600 hover:bg-ink-50 dark:hover:bg-ink-800')}>
+                      <Icon size={18} className="text-brand-500 shrink-0" />{t(label)}
+                      <input type="file" accept="image/*" multiple className="hidden" data-testid={xray ? 'upload-xray' : 'upload-photo'}
+                        onChange={(e) => { addFiles(e.target.files, xray); e.target.value = ''; }} />
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[11px] text-ink-400 mt-1.5">{t('attachHint')}</p>
+                {files.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    {files.map((f, i) => (
+                      <div key={i} className="relative">
+                        <img src={f.dataUrl} alt={f.name} className="h-16 w-16 rounded-xl object-cover ring-1 ring-ink-200 dark:ring-ink-700" />
+                        {f.xray && <span className="absolute bottom-1 start-1 rounded bg-ink-900/80 text-white text-[9px] px-1">X-ray</span>}
+                        <button onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={t('removeFile')}
+                          className="absolute -top-1.5 -end-1.5 h-5 w-5 grid place-items-center rounded-full bg-rose-600 text-white"><X size={12} /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </Field>
             </div>
           </div>
@@ -206,9 +240,12 @@ export function Book() {
             <Summary label={t('dentist')} value={L(db.users.find((u) => u.id === slot.dentistId)?.name)} />
             <Summary label={t('date')} value={fmtDate(slot.at.toISOString(), lang, 'long')} />
             <Summary label={t('time')} value={fmtTime(slot.at.toISOString(), lang)} />
-            <Summary label={t('visitType')} value={<Badge tone="brand">{t(mode)}</Badge>} />
+            <Summary label={t('visitType')} value={<Badge tone="brand">{modeLabel(mode, lang)}</Badge>} />
+            {online && <Summary label={t('fee')} value={fmtMoney(consultFee(db, svc.id, mode), lang)} />}
             {pain > 0 && <Summary label={t('painLevel')} value={`${fmtNum(pain, lang)}/${fmtNum(10, lang)}`} />}
-            <p className="text-sm rounded-2xl bg-brand-50/70 dark:bg-brand-900/20 text-brand-800 dark:text-brand-200 p-3 mt-2 leading-relaxed">{mode === 'video' ? t('videoPayNote') : t('awaitingEstimate')}</p>
+            {files.length > 0 && <Summary label={t('attachments')} value={t('filesAttached', { n: fmtNum(files.length, lang) })} />}
+            {online && !hasXray && <p className="flex gap-2 text-xs rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 p-3 leading-relaxed"><AlertTriangle size={15} className="shrink-0" />{t('noXrayWarn')}</p>}
+            <p className="text-sm rounded-2xl bg-brand-50/70 dark:bg-brand-900/20 text-brand-800 dark:text-brand-200 p-3 mt-2 leading-relaxed">{online ? t('videoPayNote') : t('awaitingEstimate')}</p>
             <p className="text-xs text-ink-500 pt-2">{t('cancelWindow', { h: fmtNum(db.settings.cancelWindowHours, lang) })}</p>
           </div>
         )}
@@ -220,11 +257,22 @@ export function Book() {
           <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t('next')}<Next size={16} /></Button>
         ) : (
           <Button onClick={() => {
-            requestAppointment({ patientId: pid, dentistId: slot!.dentistId, service: service!, start: slot!.at.toISOString(), mode, reason: [reason, photo ? '📎' : ''].filter(Boolean).join(' '), painLevel: pain || undefined, byUserId: user!.id });
+            requestAppointment({ patientId: pid, dentistId: slot!.dentistId, service: service!, start: slot!.at.toISOString(), mode, reason: reason.trim() || undefined, painLevel: pain || undefined, byUserId: user!.id, attachments: files });
             setDone(true);
           }} icon={<Check size={16} />}>{t('confirm')}</Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Shown before an online consultation is booked: an X-ray helps the dentist. */
+function XrayNotice() {
+  const { t } = useT();
+  return (
+    <div className="mt-3 flex gap-3 rounded-2xl bg-amber-50 dark:bg-amber-900/20 ring-1 ring-amber-200 dark:ring-amber-800/50 p-3" data-testid="xray-notice">
+      <ScanLine size={20} className="text-amber-600 shrink-0 mt-0.5" />
+      <div><p className="text-sm font-semibold text-amber-900 dark:text-amber-100">{t('xrayNoticeTitle')}</p><p className="text-xs text-amber-800 dark:text-amber-200 mt-0.5 leading-relaxed">{t('xrayNotice')}</p></div>
     </div>
   );
 }

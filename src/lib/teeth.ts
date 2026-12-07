@@ -1,4 +1,4 @@
-import type { Procedure, Surface, ToothRecord } from '../data/types';
+import type { DifferenceKind, FindingKind, Procedure, Severity, Surface, ToothFinding, ToothRecord } from '../data/types';
 
 export type ToothKind = 'incisor' | 'canine' | 'premolar' | 'molar';
 export type Numbering = 'fdi' | 'universal';
@@ -81,12 +81,40 @@ export interface ToothState {
   fillings: Surface[];
   planned: Procedure[];
   recordCount: number;
+  /** From the dentist's findings: surfaces with decay, the worst open problem, and whether the mouth differs from the chart here. */
+  cavities: Surface[];
+  worst?: Severity;
+  differs: boolean;
 }
 
 export const emptyState = (): ToothState => ({
   missing: false, implant: false, crown: false, bridge: false, veneer: false, rootCanal: false, pulpotomy: false,
-  sealant: false, boneGraft: false, watch: false, fillings: [], planned: [], recordCount: 0,
+  sealant: false, boneGraft: false, watch: false, fillings: [], planned: [], recordCount: 0, cavities: [], differs: false,
 });
+
+export const DIFFERENCE_KINDS: DifferenceKind[] = ['missing', 'extra', 'rotated', 'misaligned', 'unrecordedWork', 'retainedPrimary'];
+export const isDifference = (k: FindingKind): k is DifferenceKind => (DIFFERENCE_KINDS as FindingKind[]).includes(k);
+const RANK: Record<Severity, number> = { mild: 1, moderate: 2, severe: 3 };
+export const SEVERITY_COLORS: Record<Severity, string> = { mild: '#eab308', moderate: '#f97316', severe: '#dc2626' };
+export const DIFF_COLOR = '#0ea5e9';
+export const CAVITY_COLOR = '#7c2d12';
+
+/** Adds the dentist's open findings to the chart: decay is drawn on its surfaces, and teeth get a severity or difference marker. */
+export function applyFindings(states: Map<number, ToothState>, findings: ToothFinding[], asOf?: Date) {
+  for (const f of findings) {
+    if (f.resolvedAt || (asOf && new Date(f.date) > asOf)) continue;
+    let s = states.get(f.tooth);
+    if (!s) { s = emptyState(); states.set(f.tooth, s); }
+    if (isDifference(f.kind)) {
+      s.differs = true;
+      if (f.kind === 'missing') s.missing = true;
+      continue;
+    }
+    if (f.kind === 'cavity') s.cavities = Array.from(new Set([...s.cavities, ...(f.surfaces?.length ? f.surfaces : ['O' as Surface])]));
+    if (f.severity && (!s.worst || RANK[f.severity] > RANK[s.worst])) s.worst = f.severity;
+  }
+  return states;
+}
 
 /** Replays the records in date order to get the mouth as it was on `asOf`. */
 export function toothStates(records: ToothRecord[], asOf: Date, includePlanned: boolean): Map<number, ToothState> {

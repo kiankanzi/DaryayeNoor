@@ -8,7 +8,7 @@ import { PatientLogin, StaffLogin } from './pages/Login';
 import { PatientHome } from './pages/patient/Home';
 import { Book } from './pages/patient/Book';
 import { Appointments } from './pages/patient/Appointments';
-import { VideoRoom } from './pages/VideoRoom';
+import { ConsultRoom } from './pages/ConsultRoom';
 import { PatientChat } from './pages/patient/Chat';
 import { Assistant } from './pages/patient/Assistant';
 import { History } from './pages/patient/History';
@@ -55,7 +55,8 @@ export function App() {
   return (
     <>
       <Routes>
-        <Route path="/video/:id" element={<VideoRoom />} />
+        <Route path="/consult/:id" element={<ConsultRoom />} />
+        <Route path="/video/:id" element={<ConsultRoom />} />
         <Route path="*" element={
           <Layout>
             <Routes>
