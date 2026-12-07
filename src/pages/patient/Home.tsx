@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Bell, CalendarPlus, ClipboardList, HeartPulse, M
 import { useDB } from '../../data/store';
 import { usePatientId, useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, CardHeader, Empty } from '../../components/ui';
-import { JoinButton, serviceName } from '../../components/appointments';
+import { JoinButton, PayButton, serviceName } from '../../components/appointments';
 import { fmtDate, fmtMoney, fmtNum, fmtTime, relTime } from '../../lib/format';
 import { ToothChart } from '../../components/teeth/ToothChart';
 import { toothStates } from '../../lib/teeth';
@@ -19,7 +19,7 @@ export function PatientHome() {
   const patient = db.patients.find((p) => p.id === pid);
   const Arrow = lang === 'fa' ? ArrowLeft : ArrowRight;
 
-  const upcoming = db.appointments.filter((a) => a.patientId === pid && ['confirmed', 'requested'].includes(a.status) && new Date(a.start).getTime() > Date.now() - 3600_000)
+  const upcoming = db.appointments.filter((a) => a.patientId === pid && ['confirmed', 'awaitingPayment', 'requested'].includes(a.status) && new Date(a.start).getTime() > Date.now() - 3600_000)
     .sort((a, b) => a.start.localeCompare(b.start));
   const next = upcoming[0];
   const dentist = next && db.users.find((u) => u.id === next.dentistId);
@@ -71,8 +71,9 @@ export function PatientHome() {
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                   {dentist && <span className="inline-flex items-center gap-2 rounded-2xl bg-white/15 px-3 py-2 text-sm backdrop-blur"><Avatar name={dentist.name} hue={dentist.avatarHue} size={28} />{L(dentist.name)}</span>}
                   {next.status === 'requested' && <Badge tone="amber">{t('appt_requested')}</Badge>}
+                  {next.status === 'awaitingPayment' && <Badge tone="blue">{t('appt_awaitingPayment')}</Badge>}
                   <span className="text-sm text-brand-100">{relTime(next.start, lang)}</span>
-                  <div className="ms-auto flex gap-2"><JoinButton a={next} /><Link to="/appointments"><Button size="sm" variant="secondary">{t('seeAll')}</Button></Link></div>
+                  <div className="ms-auto flex gap-2"><PayButton a={next} /><JoinButton a={next} /><Link to="/appointments"><Button size="sm" variant="secondary">{t('seeAll')}</Button></Link></div>
                 </div>
               </>
             ) : (

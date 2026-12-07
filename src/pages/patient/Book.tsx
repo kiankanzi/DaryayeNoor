@@ -40,11 +40,13 @@ export function Book() {
   const slotsFor = (d: Date) => {
     const ids = dentistId === 'any' ? dentists.map((x) => x.id) : [dentistId];
     const map = new Map<number, string>();
-    for (const id of ids) for (const s of freeSlots(db, id, d)) if (!map.has(s.getTime())) map.set(s.getTime(), id);
+    for (const id of ids) for (const s of freeSlots(db, id, d, mode)) if (!map.has(s.getTime())) map.set(s.getTime(), id);
     return Array.from(map.entries()).sort((a, b) => a[0] - b[0]).map(([ts, id]) => ({ at: new Date(ts), dentistId: id }));
   };
   const slots = slotsFor(day);
-  const open = (d: Date) => db.settings.hours.some((h) => h.day === d.getDay());
+  const open = (d: Date) => mode === 'video'
+    ? (dentistId === 'any' ? dentists : dentists.filter((x) => x.id === dentistId)).some((x) => x.videoHours.some((h) => h.day === d.getDay()))
+    : db.settings.hours.some((h) => h.day === d.getDay());
 
   const steps = [t('stepReason'), t('stepDentist'), t('stepTime'), t('stepDetails'), t('stepConfirm')];
   const canNext = [!!service, true, !!slot, true, true][step];
@@ -55,7 +57,7 @@ export function Book() {
       <Card className="max-w-xl mx-auto p-8 text-center animate-fade-up">
         <div className="mx-auto grid place-items-center h-16 w-16 rounded-3xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={34} /></div>
         <h2 className="text-xl font-bold mt-4">{t('bookingSent')}</h2>
-        <p className="text-ink-500 mt-2 text-sm">{t('bookingSentSub')}</p>
+        <p className="text-ink-500 mt-2 text-sm">{mode === 'video' ? t('videoSentSub') : t('bookingSentSub')}</p>
         <div className="mt-6 flex justify-center gap-2">
           <Link to="/appointments"><Button>{t('nav_appointments')}</Button></Link>
           <Button variant="secondary" onClick={() => { setDone(false); setStep(0); setSlot(null); setService(null); setReason(''); setPain(0); setPhoto(null); }}>{t('nav_book')}</Button>
@@ -87,8 +89,9 @@ export function Book() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {db.settings.services.map((s) => (
               <button key={s.id} onClick={() => {
-                setService(s.id); setSlot(null); setStep(1);
-                if (!s.video) setMode('inPerson');
+                setService(s.id); setSlot(null);
+                // Video-capable consultations ask in person or online first; everything else goes straight on.
+                if (!s.video) { setMode('inPerson'); setStep(1); }
                 setDentistId(wanted && db.dentists.find((d) => d.id === wanted)?.services.includes(s.id) ? wanted : 'any');
               }}
                 className={cx('p-4 rounded-3xl text-start ring-1 transition hover:-translate-y-0.5',
@@ -98,6 +101,21 @@ export function Book() {
                 {s.video && <span className="inline-flex items-center gap-1 text-[11px] text-brand-600 mt-1"><Video size={11} />{t('videoAvailable')}</span>}
               </button>
             ))}
+            {svc?.video && (
+              <div className="col-span-full mt-2 rounded-3xl bg-ink-50 dark:bg-ink-800/60 p-4">
+                <p className="text-sm font-medium mb-3">{t('visitTypeQ')}</p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {(['inPerson', 'video'] as ApptMode[]).map((m) => (
+                    <button key={m} onClick={() => { setMode(m); setSlot(null); }} aria-pressed={mode === m}
+                      className={cx('p-4 rounded-2xl ring-1 text-start transition bg-white dark:bg-ink-900', mode === m ? 'ring-2 ring-brand-500' : 'ring-ink-200 dark:ring-ink-700')}>
+                      {m === 'video' ? <Video size={20} className="text-brand-600" /> : <Building2 size={20} className="text-brand-600" />}
+                      <span className="block font-medium text-sm mt-2">{t(m)}</span>
+                    </button>
+                  ))}
+                </div>
+                {mode === 'video' && <p className="text-xs text-ink-500 mt-3 leading-relaxed">{t('videoPayNote')}</p>}
+              </div>
+            )}
           </div>
         )}
 
@@ -108,9 +126,10 @@ export function Book() {
               title={t('anyDentist')} sub="" />
             {dentists.map((d) => {
               const u = db.users.find((x) => x.id === d.id)!;
+              const off = mode === 'video' && !d.videoHours.length;
               return (
-                <DentistOption key={d.id} selected={dentistId === d.id} onClick={() => { setDentistId(d.id); setSlot(null); setStep(2); }}
-                  icon={<Avatar name={u.name} hue={u.avatarHue} size={48} />} title={L(u.name)} sub={L(d.specialty)}
+                <DentistOption key={d.id} selected={dentistId === d.id} disabled={off} onClick={() => { setDentistId(d.id); setSlot(null); setStep(2); }}
+                  icon={<Avatar name={u.name} hue={u.avatarHue} size={48} />} title={L(u.name)} sub={off ? t('noVideoHours') : L(d.specialty)}
                   badge={team.includes(d.id) ? t('yourDentist') : undefined} />
               );
             })}
@@ -156,16 +175,6 @@ export function Book() {
         {step === 3 && (
           <div className="grid lg:grid-cols-2 gap-6">
             <div className="space-y-4">
-              <Field label={t('visitType')}>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['inPerson', 'video'] as ApptMode[]).map((m) => (
-                    <button key={m} disabled={m === 'video' && !svc?.video} onClick={() => setMode(m)} className={cx('p-4 rounded-2xl ring-1 text-start transition disabled:opacity-40 disabled:cursor-not-allowed', mode === m ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-200 dark:ring-ink-700')}>
-                      {m === 'video' ? <Video size={20} className="text-brand-600" /> : <Building2 size={20} className="text-brand-600" />}
-                      <span className="block font-medium text-sm mt-2">{t(m)}</span>
-                    </button>
-                  ))}
-                </div>
-              </Field>
               {!svc?.video && <p className="text-xs text-ink-500 bg-ink-50 dark:bg-ink-800 rounded-xl p-3">{t('videoConsultOnly')}</p>}
               {mode === 'video' && <p className="text-xs text-ink-500 bg-brand-50/60 dark:bg-ink-800 rounded-xl p-3">{t('videoNote')}</p>}
               <Field label={<>{t('describe')} <span className="text-ink-400">({t('optional')})</span></>}>
@@ -199,7 +208,7 @@ export function Book() {
             <Summary label={t('time')} value={fmtTime(slot.at.toISOString(), lang)} />
             <Summary label={t('visitType')} value={<Badge tone="brand">{t(mode)}</Badge>} />
             {pain > 0 && <Summary label={t('painLevel')} value={`${fmtNum(pain, lang)}/${fmtNum(10, lang)}`} />}
-            <p className="text-sm rounded-2xl bg-brand-50/70 dark:bg-brand-900/20 text-brand-800 dark:text-brand-200 p-3 mt-2">{t('awaitingEstimate')}</p>
+            <p className="text-sm rounded-2xl bg-brand-50/70 dark:bg-brand-900/20 text-brand-800 dark:text-brand-200 p-3 mt-2 leading-relaxed">{mode === 'video' ? t('videoPayNote') : t('awaitingEstimate')}</p>
             <p className="text-xs text-ink-500 pt-2">{t('cancelWindow', { h: fmtNum(db.settings.cancelWindowHours, lang) })}</p>
           </div>
         )}
@@ -220,9 +229,9 @@ export function Book() {
   );
 }
 
-function DentistOption({ selected, onClick, icon, title, sub, badge }: { selected: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string; badge?: string }) {
+function DentistOption({ selected, onClick, icon, title, sub, badge, disabled }: { selected: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string; badge?: string; disabled?: boolean }) {
   return (
-    <button onClick={onClick} className={cx('flex items-center gap-3 p-4 rounded-3xl ring-1 text-start transition hover:-translate-y-0.5',
+    <button onClick={onClick} disabled={disabled} className={cx('flex items-center gap-3 p-4 rounded-3xl ring-1 text-start transition hover:-translate-y-0.5 disabled:opacity-45 disabled:hover:translate-y-0 disabled:cursor-not-allowed',
       selected ? 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'ring-ink-100 dark:ring-ink-800 hover:ring-brand-300')}>
       {icon}
       <span className="min-w-0"><span className="flex items-center gap-2 font-semibold text-sm">{title}{badge && <Badge tone="brand">{badge}</Badge>}</span><span className="block text-xs text-ink-500 line-clamp-2">{sub}</span></span>

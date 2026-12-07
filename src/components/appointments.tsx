@@ -1,14 +1,16 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, Clock, MapPin, Video, Wallet } from 'lucide-react';
+import { CalendarPlus, Clock, CreditCard, Lock, MapPin, Video, Wallet } from 'lucide-react';
 import type { Appointment, DB } from '../data/types';
 import { useDB } from '../data/store';
-import { useT } from '../lib/session';
+import { useSession, useT } from '../lib/session';
+import { payConsultation } from '../data/api';
 import { apptStatusLabel } from '../lib/i18n';
-import { download, fmtDate, fmtMoney, fmtNum, fmtTime } from '../lib/format';
-import { Avatar, Badge, Button, cx } from './ui';
+import { download, fmtDate, fmtMoney, fmtNum, fmtTime, toDigits } from '../lib/format';
+import { Avatar, Badge, Button, Modal, cx, toast } from './ui';
 
 export const apptTone = (s: Appointment['status']) =>
-  ({ requested: 'amber', confirmed: 'green', completed: 'slate', cancelled: 'rose', declined: 'rose', noShow: 'rose' } as const)[s];
+  ({ requested: 'amber', awaitingPayment: 'blue', expired: 'slate', confirmed: 'green', completed: 'slate', cancelled: 'rose', declined: 'rose', noShow: 'rose' } as const)[s];
 
 export function serviceName(db: DB, id: string) {
   return db.settings.services.find((s) => s.id === id)?.name;
@@ -57,7 +59,13 @@ export function ApptRow({ a, showPatient, actions, compact }: { a: Appointment; 
             {a.estimate.note && <span className="text-emerald-700/80 dark:text-emerald-300/80">— {a.estimate.note}</span>}
           </div>
         )}
-        {!compact && a.status === 'requested' && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{t('pendingEstimate')}</p>}
+        {!compact && a.status === 'requested' && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{a.mode === 'video' ? t('waitingDentist', { name: L(db.users.find((u) => u.id === a.dentistId)?.name) }) : t('pendingEstimate')}</p>}
+        {!compact && a.status === 'awaitingPayment' && a.payment && (
+          <div className="mt-1.5 inline-flex flex-wrap items-center gap-x-2 text-xs rounded-lg bg-sky-50 dark:bg-sky-900/20 text-sky-800 dark:text-sky-200 px-2 py-1">
+            <CreditCard size={12} /><b>{fmtMoney(a.payment.amount, lang)}</b><span>· {t('payBy', { when: `${fmtDate(a.payment.dueBy, lang)} ${fmtTime(a.payment.dueBy, lang)}` })}</span>
+          </div>
+        )}
+        {!compact && a.payment?.paidAt && <p className="mt-1 text-[11px] text-ink-400">{t('paidRef', { ref: toDigits(a.payment.ref ?? '', lang) })}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -83,5 +91,43 @@ export function IcsButton({ a }: { a: Appointment }) {
       onClick={() => download(`daryayenoor-${a.id}.ics`, icsFor(a, `${L(db.settings.clinicName)} — ${L(serviceName(db, a.service))}`, L(db.settings.address)), 'text/calendar')}>
       {t('addToCalendar')}
     </Button>
+  );
+}
+
+/** The online consultation fee, paid after the dentist confirms. Payment happens on the bank gateway's page, never in the portal. */
+export function PayButton({ a }: { a: Appointment }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  if (a.status !== 'awaitingPayment' || !a.payment) return null;
+  return (
+    <>
+      <Button size="sm" icon={<CreditCard size={14} />} onClick={() => setOpen(true)}>{t('payNow')}</Button>
+      {open && <PayModal a={a} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function PayModal({ a, onClose }: { a: Appointment; onClose: () => void }) {
+  const { user } = useSession();
+  const { t, L, lang } = useT();
+  const db = useDB((d) => d);
+  const [busy, setBusy] = useState(false);
+  const dentist = db.users.find((u) => u.id === a.dentistId);
+  const pay = () => {
+    setBusy(true);
+    // Demo: stands in for the redirect to the bank gateway and its verified callback.
+    setTimeout(() => { payConsultation(a.id, user!.id); toast(t('paidOk')); onClose(); }, 900);
+  };
+  return (
+    <Modal open onClose={onClose} title={t('payTitle')}
+      footer={<Button disabled={busy} icon={<Lock size={15} />} onClick={pay}>{busy ? '…' : `${t('goToGateway')} · ${fmtMoney(a.payment!.amount, lang)}`}</Button>}>
+      <div className="rounded-2xl bg-ink-50 dark:bg-ink-800 p-4 text-sm space-y-1">
+        <p className="font-semibold">{L(serviceName(db, a.service))} · <span className="inline-flex items-center gap-1"><Video size={13} />{t('video')}</span></p>
+        <p className="text-ink-500">{L(dentist?.name)} · {fmtDate(a.start, lang, 'long')} · {fmtTime(a.start, lang)}</p>
+        <p className="text-2xl font-bold pt-2">{fmtMoney(a.payment!.amount, lang)}</p>
+        <p className="text-xs text-sky-700 dark:text-sky-300">{t('payBy', { when: `${fmtDate(a.payment!.dueBy, lang)} ${fmtTime(a.payment!.dueBy, lang)}` })}</p>
+      </div>
+      <p className="text-xs text-ink-500 mt-4 leading-relaxed flex gap-2"><Lock size={14} className="shrink-0 mt-0.5" />{t('payGatewayNote')}</p>
+    </Modal>
   );
 }

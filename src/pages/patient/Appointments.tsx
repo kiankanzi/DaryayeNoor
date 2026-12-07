@@ -5,7 +5,7 @@ import { useDB } from '../../data/store';
 import { freeSlots, rateAppointment, requestReschedule, setAppointmentStatus } from '../../data/api';
 import { usePatientId, useSession, useT } from '../../lib/session';
 import { Badge, Button, Card, Empty, Modal, PageHeader, Stars, Tabs, Textarea, cx, toast } from '../../components/ui';
-import { ApptRow, IcsButton, JoinButton, apptTone, serviceName } from '../../components/appointments';
+import { ApptRow, IcsButton, JoinButton, PayButton, apptTone, serviceName } from '../../components/appointments';
 import { addDays, fmtDate, fmtDayNum, fmtMonthYear, fmtNum, fmtTime, fmtWeekday, monthGrid, sameDay, shiftMonth, startOfDay, weekdayHeaders } from '../../lib/format';
 import type { Appointment } from '../../data/types';
 import { apptStatusLabel } from '../../lib/i18n';
@@ -20,7 +20,7 @@ export function Appointments() {
   const [resched, setResched] = useState<Appointment | null>(null);
   const mine = db.appointments.filter((a) => a.patientId === pid);
   const now = Date.now();
-  const upcoming = mine.filter((a) => new Date(a.start).getTime() + a.duration * 60000 > now && ['requested', 'confirmed'].includes(a.status)).sort((a, b) => a.start.localeCompare(b.start));
+  const upcoming = mine.filter((a) => new Date(a.start).getTime() + a.duration * 60000 > now && ['requested', 'awaitingPayment', 'confirmed'].includes(a.status)).sort((a, b) => a.start.localeCompare(b.start));
   const past = mine.filter((a) => !upcoming.includes(a)).sort((a, b) => b.start.localeCompare(a.start));
   const list = tab === 'upcoming' ? upcoming : past;
   const windowMs = db.settings.cancelWindowHours * 3600_000;
@@ -44,9 +44,10 @@ export function Appointments() {
                 <ApptRow a={a} actions={
                   tab === 'upcoming' ? (
                     <>
+                      <PayButton a={a} />
                       <JoinButton a={a} />
-                      <IcsButton a={a} />
-                      <Button size="sm" variant="ghost" disabled={lateForChange} icon={<RefreshCw size={14} />} onClick={() => setResched(a)}>{t('reschedule')}</Button>
+                      {a.status !== 'awaitingPayment' && <IcsButton a={a} />}
+                      <Button size="sm" variant="ghost" disabled={lateForChange || a.status === 'awaitingPayment'} icon={<RefreshCw size={14} />} onClick={() => setResched(a)}>{t('reschedule')}</Button>
                       <Button size="sm" variant="ghost" disabled={lateForChange} className="text-rose-600" icon={<XCircle size={14} />}
                         onClick={() => { if (confirm(t('cancelConfirm'))) { setAppointmentStatus(a.id, 'cancelled', pid); toast(t('appt_cancelled')); } }}>{t('cancelAppt')}</Button>
                     </>
@@ -89,7 +90,7 @@ function RescheduleModal({ appt, onClose }: { appt: Appointment | null; onClose:
   const [slot, setSlot] = useState<Date | null>(null);
   if (!appt) return null;
   const days = Array.from({ length: 14 }, (_, i) => addDays(startOfDay(new Date()), i + 1));
-  const slots = freeSlots(db, appt.dentistId, day);
+  const slots = freeSlots(db, appt.dentistId, day, appt.mode);
   return (
     <Modal open onClose={onClose} title={t('reschedule')} wide
       footer={<Button disabled={!slot} onClick={() => { requestReschedule(appt.id, slot!.toISOString(), user!.id); toast(t('bookingSent')); onClose(); }}>{t('confirm')}</Button>}>

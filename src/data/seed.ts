@@ -5,7 +5,7 @@ import type {
 } from './types';
 import { seedKB } from './kb';
 
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 
 // All dates are relative to the moment the demo data is created, so the demo always looks current.
 function at(days: number, h = 10, m = 0): string {
@@ -56,12 +56,12 @@ export function buildSeed(): DB {
 
   const satToWed = [6, 0, 1, 2, 3];
   const dentists: Dentist[] = [
-    { id: 'd-azadbakht', specialty: { fa: 'متخصص جراحی دهان، فک و صورت و ایمپلنت', en: 'Oral & maxillofacial surgeon, implants' }, bio: { fa: 'جراحی‌های دندان عقل، ایمپلنت، پیوند استخوان و سینوس لیفت.', en: 'Wisdom teeth, implants, bone grafts and sinus lifts.' }, workDays: [6, 1, 3], services: ['implant', 'surgery', 'checkup', 'emergency'] },
-    { id: 'd-mohammadi', specialty: { fa: 'متخصص پروتزهای دندانی', en: 'Prosthodontist' }, bio: { fa: 'روکش، بریج، لمینت و پروتزهای متکی بر ایمپلنت.', en: 'Crowns, bridges, laminates and implant-supported prostheses.' }, workDays: [0, 2, 4], services: ['crown', 'prosthesis', 'laminate', 'cosmetic', 'checkup'] },
-    { id: 'd-ghobadi', specialty: { fa: 'متخصص درمان ریشه (اندودانتیست)', en: 'Endodontist (root canal)' }, bio: { fa: 'درمان ریشه با اپکس لوکیتور، فایل روتاری و لیزر.', en: 'Root canals with apex locator, rotary files and laser.' }, workDays: satToWed, services: ['rootCanal', 'emergency', 'checkup'] },
-    { id: 'd-rezvan', specialty: { fa: 'متخصص جراحی لثه (پریودانتیست)', en: 'Periodontist (gum surgery)' }, bio: { fa: 'جراحی لثه، پیوند لثه و درمان‌های پریودنتال.', en: 'Gum surgery, gum grafts and periodontal care.' }, workDays: [6, 0, 2], services: ['gum', 'scaling', 'checkup'] },
-    { id: 'd-rezaei', specialty: { fa: 'دندانپزشک عمومی، ارتودنسی', en: 'General dentist, orthodontics' }, bio: { fa: 'ترمیم، زیبایی و ارتودنسی ثابت.', en: 'Fillings, cosmetic work and fixed orthodontics.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'ortho', 'bleaching', 'cosmetic', 'pediatric', 'scaling'] },
-    { id: 'd-shokravi', specialty: { fa: 'دندانپزشک عمومی', en: 'General dentist' }, bio: { fa: 'بیش از ۱۷ سال سابقه؛ فارغ‌التحصیل ۱۳۸۲ تهران.', en: '17+ years of experience; graduated in Tehran, 2003.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'scaling', 'pediatric', 'emergency', 'bleaching'] },
+    { id: 'd-azadbakht', specialty: { fa: 'متخصص جراحی دهان، فک و صورت و ایمپلنت', en: 'Oral & maxillofacial surgeon, implants' }, bio: { fa: 'جراحی‌های دندان عقل، ایمپلنت، پیوند استخوان و سینوس لیفت.', en: 'Wisdom teeth, implants, bone grafts and sinus lifts.' }, workDays: [6, 1, 3], services: ['implant', 'surgery', 'checkup', 'emergency'], videoHours: [] },
+    { id: 'd-mohammadi', specialty: { fa: 'متخصص پروتزهای دندانی', en: 'Prosthodontist' }, bio: { fa: 'روکش، بریج، لمینت و پروتزهای متکی بر ایمپلنت.', en: 'Crowns, bridges, laminates and implant-supported prostheses.' }, workDays: [0, 2, 4], services: ['crown', 'prosthesis', 'laminate', 'cosmetic', 'checkup'], videoHours: [] },
+    { id: 'd-ghobadi', specialty: { fa: 'متخصص درمان ریشه (اندودانتیست)', en: 'Endodontist (root canal)' }, bio: { fa: 'درمان ریشه با اپکس لوکیتور، فایل روتاری و لیزر.', en: 'Root canals with apex locator, rotary files and laser.' }, workDays: satToWed, services: ['rootCanal', 'emergency', 'checkup'], videoHours: [] },
+    { id: 'd-rezvan', specialty: { fa: 'متخصص جراحی لثه (پریودانتیست)', en: 'Periodontist (gum surgery)' }, bio: { fa: 'جراحی لثه، پیوند لثه و درمان‌های پریودنتال.', en: 'Gum surgery, gum grafts and periodontal care.' }, workDays: [6, 0, 2], services: ['gum', 'scaling', 'checkup'], videoHours: [] },
+    { id: 'd-rezaei', specialty: { fa: 'دندانپزشک عمومی، ارتودنسی', en: 'General dentist, orthodontics' }, bio: { fa: 'ترمیم، زیبایی و ارتودنسی ثابت.', en: 'Fillings, cosmetic work and fixed orthodontics.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'ortho', 'bleaching', 'cosmetic', 'pediatric', 'scaling'], videoHours: [] },
+    { id: 'd-shokravi', specialty: { fa: 'دندانپزشک عمومی', en: 'General dentist' }, bio: { fa: 'بیش از ۱۷ سال سابقه؛ فارغ‌التحصیل ۱۳۸۲ تهران.', en: '17+ years of experience; graduated in Tehran, 2003.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'scaling', 'pediatric', 'emergency', 'bleaching'], videoHours: [] },
   ];
 
   const P = (id: string, birth: string, gender: 'f' | 'm', dentist: string, extra: Partial<Patient> = {}): Patient => ({
@@ -181,6 +181,17 @@ export function buildSeed(): DB {
     A('p-omid', 'd-rezaei', 'ortho', at(-28, 17, 0), 'completed', { rating: { stars: 4, at: at(-27) } }),
     A('p-shirin', 'd-shokravi', 'checkup', at(-7, 18, 0), 'completed'),
     A('p-babak', 'd-azadbakht', 'checkup', at(-3, 12, 0), 'cancelled'),
+    // Online consultations at each step of the flow
+    A('p-arash', 'd-azadbakht', 'implant', at(3, 18, 30), 'awaitingPayment', {
+      id: 'ap-pay', mode: 'video', bookedVia: 'portal', reason: 'جای خالی دندان ۳۶ — آیا ایمپلنت ممکن است؟', createdAt: hoursAgo(6),
+      estimate: { price: 600_000, duration: 30, byUserId: 'd-azadbakht', at: hoursAgo(4) }, payment: { amount: 600_000, dueBy: new Date(Date.now() + 20 * 3600_000).toISOString() },
+    }),
+    A('p-leila', 'd-azadbakht', 'implant', at(4, 18, 0), 'requested', {
+      id: 'ap-vreq', mode: 'video', bookedVia: 'portal', reason: 'ارجاع دکتر رضوان برای ایمپلنت ۳۶', createdAt: hoursAgo(3), escalatedAt: hoursAgo(1),
+    }),
+    A('p-niloufar', 'd-rezaei', 'cosmetic', at(6, 17, 0), 'requested', {
+      id: 'ap-vreq2', mode: 'video', bookedVia: 'portal', reason: 'سؤال درباره لمینت دندان‌های جلو', createdAt: hoursAgo(0.5),
+    }),
   ];
 
   // ---------------- Documents ----------------
@@ -375,7 +386,14 @@ export function buildSeed(): DB {
     { id: 'rf-3', patientId: 'p-kaveh', fromId: 'd-shokravi', toId: 'd-rezvan', reason: 'تحلیل لثه و جیب پریودنتال عمیق در ناحیه ۴۶–۴۷.', teeth: [46, 47], priority: 'urgent', status: 'pending', createdAt: hoursAgo(8) },
     { id: 'rf-4', patientId: 'p-leila', fromId: 'd-rezvan', toId: 'd-azadbakht', reason: 'مشاوره ایمپلنت برای جایگزینی دندان از دست رفته ۳۶.', teeth: [36], priority: 'routine', status: 'pending', createdAt: hoursAgo(50) },
   ];
+  const sms = (id: string, to: string, kind: Notification['kind'], t: [string, string], b: [string, string], h: number, link: string, refId: string): Notification =>
+    ({ id, to, kind, title: { fa: t[0], en: t[1] }, body: { fa: b[0], en: b[1] }, at: hoursAgo(h), read: false, link, refId, sms: true });
   notifications.unshift(
+    sms('n-vc-1', 'd-azadbakht', 'booking', ['درخواست مشاوره آنلاین — منتظر تأیید شما', 'Online consultation request — needs your confirmation'], ['لیلا امینی — مشاوره ایمپلنت (تماس ویدیویی)', 'Leila Amini — Implant consultation (video call)'], 3, '/admin/requests', 'ap-vreq'),
+    { ...sms('n-vc-2', 'staff', 'booking', ['درخواست مشاوره آنلاین ثبت شد', 'Online consultation requested'], ['لیلا امینی — مشاوره ایمپلنت — در انتظار تأیید دکتر مجتبی آزادبخت', 'Leila Amini — Implant consultation — awaiting Dr. Mojtaba Azadbakht'], 3, '/admin/requests', 'ap-vreq'), sms: false },
+    sms('n-vc-3', 'a-tavakoli', 'booking', ['درخواست مشاوره آنلاین بی‌پاسخ', 'Online consultation request unanswered'], ['دکتر مجتبی آزادبخت بیش از ۲ ساعت به درخواست لیلا امینی پاسخ نداده است.', 'Dr. Mojtaba Azadbakht has not answered Leila Amini’s request for 2+ hours.'], 1, '/admin/requests', 'ap-vreq'),
+    sms('n-vc-4', 'p-arash', 'payment', ['مشاوره آنلاین تأیید شد — پرداخت کنید', 'Online consultation confirmed — please pay'], ['دکتر آزادبخت مشاوره ایمپلنت را تأیید کرد. برای قطعی شدن نوبت، ۶۰۰٬۰۰۰ تومان را تا ۲۰ ساعت دیگر پرداخت کنید.', 'Dr. Azadbakht confirmed your implant consultation. Pay 600,000 Toman within 20 hours to secure it.'], 4, '/appointments', 'ap-pay'),
+    sms('n-vc-5', 'd-rezaei', 'booking', ['درخواست مشاوره آنلاین — منتظر تأیید شما', 'Online consultation request — needs your confirmation'], ['نیلوفر صادقی — زیبایی و طراحی لبخند (تماس ویدیویی)', 'Niloufar Sadeghi — Cosmetic & smile design (video call)'], 0.5, '/admin/requests', 'ap-vreq2'),
     { id: 'n-rf-2', to: 'd-mohammadi', kind: 'referral', title: { fa: 'ارجاع جدید', en: 'New referral' }, body: { fa: 'دکتر قبادی، پریسا یزدانی را برای روکش ۲۷ به شما ارجاع داد.', en: 'Dr. Ghobadi referred Parisa Yazdani to you for a crown on 27.' }, at: hoursAgo(26), read: false, link: '/admin/requests', refId: 'rf-2' },
   );
 
@@ -385,6 +403,16 @@ export function buildSeed(): DB {
     { id: 'mk-2', docId: 'doc-pano-2', appointmentId: 'ap-video-past', byUserId: 'd-azadbakht', at: at(-14, 12, 11), kind: 'arrow', color: '#facc15', points: [[640, 300], [480, 470]] },
     { id: 'mk-3', docId: 'doc-pano-2', appointmentId: 'ap-video-past', byUserId: 'd-azadbakht', at: at(-14, 12, 12), kind: 'text', color: '#facc15', points: [[660, 280]], text: 'ایمپلنت ۴۶ — جوش خوردن استخوان عالی است' },
   ];
+
+  // Hours each dentist has opened for online consultations (Dr. Mohammadi has none yet).
+  const videoHours: Record<string, Dentist['videoHours']> = {
+    'd-azadbakht': [6, 1, 3].map((day) => ({ day, from: '17:00', to: '20:00' })),
+    'd-ghobadi': [0, 2].map((day) => ({ day, from: '16:00', to: '18:00' })),
+    'd-rezvan': [6, 0, 2, 3].map((day) => ({ day, from: '17:00', to: '20:00' })),
+    'd-rezaei': [0, 1, 2, 3].map((day) => ({ day, from: '16:00', to: '19:00' })),
+    'd-shokravi': [1, 3].map((day) => ({ day, from: '18:00', to: '20:00' })),
+  };
+  dentists.forEach((d) => { d.videoHours = videoHours[d.id] ?? []; });
 
   return {
     version: DB_VERSION, users, dentists, patients, appointments, toothRecords, documents, plans, transactions,
@@ -403,6 +431,8 @@ export function seedSettings(): Settings {
     slotMinutes: 30,
     cancelWindowHours: 24,
     chatEscalationHours: 2,
+    consultEscalationHours: 2,
+    paymentWindowHours: 24,
     reminderHours: 24,
     recallMonths: 6,
     // Sample default estimates (Toman) — staff set the real estimate on each booking.

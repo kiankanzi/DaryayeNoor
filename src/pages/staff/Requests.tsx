@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Inbox, Check, X, Sparkles, ThumbsDown, MessageSquareWarning, BookPlus, Reply, AlertTriangle, Clock, Share2 } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { resolveAI, respondReferral, setAppointmentStatus } from '../../data/api';
+import { canConfirm, resolveAI, respondReferral, setAppointmentStatus } from '../../data/api';
 import { useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, Empty, Modal, PageHeader, Tabs, Textarea, cx, toast } from '../../components/ui';
 import { ApptRow } from '../../components/appointments';
@@ -46,12 +46,15 @@ export function Requests() {
           {bookings.length === 0 && <Empty text={t('empty')} />}
           {bookings.map((a) => (
             <div key={a.id}>
-              <ApptRow a={a} showPatient actions={<>
-                <Button size="sm" icon={<Check size={14} />} onClick={() => setApproving(a)}>{t('approveWithEstimate')}</Button>
+              {/* Online consultations are confirmed by the consulting dentist (or an admin for them); reception only sees them. */}
+              <ApptRow a={a} showPatient actions={canConfirm(db, a, user!.id) ? <>
+                <Button size="sm" icon={<Check size={14} />} onClick={() => setApproving(a)}>{a.mode === 'video' && a.dentistId !== user!.id ? t('confirmForDentist') : t('approveWithEstimate')}</Button>
                 <Button size="sm" variant="secondary" icon={<X size={14} />} onClick={() => { setAppointmentStatus(a.id, 'declined', user!.id); toast(t('appt_declined'), 'info'); }}>{t('decline')}</Button>
-              </>} />
-              {(a.reason || a.painLevel) && (
+              </> : <Badge tone="amber"><Clock size={11} />{t('waitingDentist', { name: L(db.users.find((u) => u.id === a.dentistId)?.name) })}</Badge>} />
+              {(a.reason || a.painLevel || a.bookedVia === 'phone' || a.escalatedAt) && (
                 <div className="px-4 pb-4 -mt-1 flex flex-wrap gap-2 ms-[4.5rem]">
+                  {a.bookedVia === 'phone' && <Badge tone="blue">{t('bookedByPhone')}</Badge>}
+                  {a.escalatedAt && <Badge tone="rose"><AlertTriangle size={11} />{t('adminAlerted')}</Badge>}
                   {!!a.painLevel && <Badge tone={a.painLevel >= 7 ? 'rose' : 'amber'}><AlertTriangle size={11} />{t('painLevel')}: {fmtNum(a.painLevel, lang)}/{fmtNum(10, lang)}</Badge>}
                   {a.reason && <p className="text-sm text-ink-600 dark:text-ink-300 bg-ink-50 dark:bg-ink-800 rounded-2xl px-3 py-1.5">{a.reason}</p>}
                   <span className="text-xs text-ink-400 self-center">{relTime(a.createdAt, lang)}</span>

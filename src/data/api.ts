@@ -5,7 +5,7 @@
 import { getDB, uid, update } from './store';
 import type {
   Appointment, ApptMode, DB, DocItem, KBArticle, L10n, Notification, NotifKind, Patient, Procedure,
-  ServiceId, Settings, Surface, ToothRecord, User, AIExchange, FormSubmission, TreatmentPlan, PlanItem, Referral, DocMark,
+  ServiceId, Settings, Surface, ToothRecord, User, AIExchange, FormSubmission, TreatmentPlan, PlanItem, Referral, DocMark, VideoHours,
 } from './types';
 
 const nowIso = () => new Date().toISOString();
@@ -15,8 +15,9 @@ export function userName(db: DB, id: string): L10n {
   return db.users.find((u) => u.id === id)?.name ?? { fa: '—', en: '—' };
 }
 
-function notify(db: DB, to: string, kind: NotifKind, title: L10n, body: L10n, link?: string, refId?: string) {
-  const n: Notification = { id: uid('n'), to, kind, title, body, at: nowIso(), read: false, link, refId };
+/** `sms`: also text the recipient's mobile number. The demo only records it; the server sends it through the SMS gateway. */
+function notify(db: DB, to: string, kind: NotifKind, title: L10n, body: L10n, link?: string, refId?: string, sms = false) {
+  const n: Notification = { id: uid('n'), to, kind, title, body, at: nowIso(), read: false, link, refId, sms: sms || undefined };
   db.notifications.unshift(n);
 }
 
@@ -42,12 +43,18 @@ export function requestAppointment(input: {
     const appt: Appointment = {
       id: uid('ap'), patientId: input.patientId, dentistId: input.dentistId, service: input.service, start: input.start,
       duration: svc?.duration ?? 30, mode, status: 'requested', reason: input.reason, painLevel: input.painLevel, createdAt: nowIso(),
+      bookedVia: mode === 'video' ? 'portal' : undefined,
     };
     db.appointments.push(appt);
     const p0 = db.patients.find((x) => x.id === input.patientId);
     if (p0 && !p0.careTeam.includes(input.dentistId)) p0.careTeam.push(input.dentistId);
     const p = userName(db, input.patientId), d = userName(db, input.dentistId), s = svcName(db, input.service);
     const urgent = (input.painLevel ?? 0) >= 7;
+    if (mode === 'video') {
+      notifyConsultRequest(db, appt, urgent);
+      log(db, input.byUserId, { fa: `درخواست مشاوره آنلاین ${s.fa} ثبت کرد`, en: `Requested an online ${s.en}` });
+      return;
+    }
     notify(db, STAFF, 'booking',
       { fa: urgent ? 'درخواست نوبت فوری' : 'درخواست نوبت جدید', en: urgent ? 'Urgent booking request' : 'New booking request' },
       { fa: `${p.fa} — ${s.fa} — ${d.fa}${input.mode === 'video' ? ' (ویدیویی)' : ''}`, en: `${p.en} — ${s.en} — ${d.en}${input.mode === 'video' ? ' (video)' : ''}` },
@@ -70,14 +77,29 @@ export function setAppointmentStatus(id: string, status: Appointment['status'], 
       cancelled: ['نوبت لغو شد', 'Appointment cancelled'],
     };
     const m = msgs[status];
+    const video = a.mode === 'video';
     if (m && byUserId !== a.patientId) {
-      notify(db, a.patientId, 'bookingUpdate', { fa: m[0], en: m[1] }, { fa: s.fa, en: s.en }, '/appointments', a.id);
+      notify(db, a.patientId, 'bookingUpdate', { fa: m[0], en: m[1] }, { fa: s.fa, en: s.en }, '/appointments', a.id, video);
+    }
+    if (video && status === 'cancelled') {
+      if (byUserId === a.patientId) notify(db, a.dentistId, 'bookingUpdate', { fa: 'مشاوره آنلاین توسط بیمار لغو شد', en: 'Patient cancelled an online consultation' },
+        { fa: `${userName(db, a.patientId).fa} — ${s.fa}`, en: `${userName(db, a.patientId).en} — ${s.en}` }, '/admin/calendar', a.id, true);
+      else if (byUserId !== a.dentistId) notify(db, a.dentistId, 'bookingUpdate', { fa: 'مشاوره آنلاین لغو شد', en: 'Online consultation cancelled' },
+        { fa: `${userName(db, a.patientId).fa} — ${s.fa}`, en: `${userName(db, a.patientId).en} — ${s.en}` }, '/admin/calendar', a.id, true);
+      // Proposed refund rule: full refund when the clinic cancels, or when the patient cancels before the cancellation window.
+      const tx = a.payment?.txId ? db.transactions.find((x) => x.id === a.payment!.txId) : undefined;
+      const early = new Date(a.start).getTime() - Date.now() >= db.settings.cancelWindowHours * 3600_000;
+      if (tx && tx.status === 'paid' && (byUserId !== a.patientId || early)) {
+        tx.status = 'refunded';
+        notify(db, a.patientId, 'payment', { fa: 'هزینه مشاوره بازگردانده می‌شود', en: 'Your consultation fee will be refunded' },
+          { fa: `${money(tx.amount).fa} تومان به کارت پرداخت‌کننده بازمی‌گردد.`, en: `${money(tx.amount).en} Toman goes back to the paying card.` }, '/payments', a.id, true);
+      }
     }
     if (status === 'cancelled' && byUserId === a.patientId) {
       notify(db, STAFF, 'bookingUpdate', { fa: 'لغو نوبت توسط بیمار', en: 'Patient cancelled' },
         { fa: `${userName(db, a.patientId).fa} — ${s.fa}`, en: `${userName(db, a.patientId).en} — ${s.en}` }, '/admin/calendar', a.id);
     }
-    db.notifications.forEach((n) => { if (n.refId === id && n.to === STAFF && prev === 'requested') n.read = true; });
+    db.notifications.forEach((n) => { if (n.refId === id && (n.to === STAFF || n.to === a.dentistId) && prev === 'requested') n.read = true; });
     log(db, byUserId, { fa: `وضعیت نوبت ${userName(db, a.patientId).fa} را «${status}» کرد`, en: `Set ${userName(db, a.patientId).en}’s appointment to ${status}` });
   });
 }
@@ -87,18 +109,148 @@ export interface Estimate { price: number; duration: number; note?: string }
 const money = (n: number) => ({ fa: n.toLocaleString('fa-IR'), en: n.toLocaleString('en') });
 
 /** Staff confirm a booking and set the estimated price and time for this patient's treatment. */
+const admins = (db: DB) => db.users.filter((u) => u.role === 'admin' && u.active).map((u) => u.id);
+const fmtWhen = (iso: string) => {
+  const d = new Date(iso);
+  return { fa: d.toLocaleString('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), en: d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) };
+};
+
+/**
+ * Online consultation request: the consulting dentist must confirm it (SMS + in-app).
+ * The front desk only sees that it was made; the admin is texted if it is urgent.
+ */
+function notifyConsultRequest(db: DB, a: Appointment, urgent: boolean) {
+  const p = userName(db, a.patientId), d = userName(db, a.dentistId), s = svcName(db, a.service), w = fmtWhen(a.start);
+  const phone = a.bookedVia === 'phone';
+  notify(db, a.dentistId, 'booking',
+    { fa: 'درخواست مشاوره آنلاین — منتظر تأیید شما', en: 'Online consultation request — needs your confirmation' },
+    { fa: `${p.fa} — ${s.fa} — ${w.fa}${phone ? ' (ثبت تلفنی)' : ''}`, en: `${p.en} — ${s.en} — ${w.en}${phone ? ' (booked by phone)' : ''}` },
+    '/admin/requests', a.id, true);
+  notify(db, STAFF, 'booking',
+    { fa: 'درخواست مشاوره آنلاین ثبت شد', en: 'Online consultation requested' },
+    { fa: `${p.fa} — ${s.fa} — در انتظار تأیید ${d.fa}`, en: `${p.en} — ${s.en} — awaiting ${d.en}` }, '/admin/requests', a.id);
+  if (urgent) for (const id of admins(db)) notify(db, id, 'booking', { fa: 'درخواست مشاوره آنلاین فوری', en: 'Urgent online consultation request' },
+    { fa: `${p.fa} — ${s.fa} — ${d.fa}`, en: `${p.en} — ${s.en} — ${d.en}` }, '/admin/requests', a.id, true);
+  if (phone) notify(db, a.patientId, 'bookingUpdate', { fa: 'درخواست مشاوره آنلاین شما ثبت شد', en: 'Your online consultation request is recorded' },
+    { fa: `${s.fa} با ${d.fa} — پس از تأیید پزشک به شما پیامک می‌دهیم.`, en: `${s.en} with ${d.en} — we will text you once the dentist confirms.` }, '/appointments', a.id);
+}
+
+/** Only the consulting dentist (or an admin, on their behalf) may confirm an online consultation. */
+export function canConfirm(db: DB, a: Appointment, userId: string) {
+  if (a.mode !== 'video') return db.users.find((u) => u.id === userId)?.role !== 'patient';
+  return a.dentistId === userId || db.users.find((u) => u.id === userId)?.role === 'admin';
+}
+
 export function confirmAppointment(id: string, est: Estimate, byUserId: string) {
   update((db) => {
     const a = db.appointments.find((x) => x.id === id);
-    if (!a) return;
-    a.status = 'confirmed';
+    if (!a || !canConfirm(db, a, byUserId)) return;
     a.duration = est.duration;
     a.estimate = { ...est, byUserId, at: nowIso() };
-    const s = svcName(db, a.service), m = money(est.price);
+    const s = svcName(db, a.service), m = money(est.price), p = userName(db, a.patientId), d = userName(db, a.dentistId);
+    db.notifications.forEach((n) => { if (n.refId === id && (n.to === STAFF || n.to === a.dentistId) && n.kind === 'booking') n.read = true; });
+    const onBehalf = byUserId !== a.dentistId && a.mode === 'video';
+    log(db, byUserId, { fa: `نوبت ${p.fa} را با برآورد ${m.fa} تومان تأیید کرد${onBehalf ? ` (از طرف ${d.fa})` : ''}`, en: `Confirmed ${p.en}’s appointment, estimate ${m.en} Toman${onBehalf ? ` (for ${d.en})` : ''}` });
+
+    // Online consultation booked through the portal: the booking is final only once the fee is paid.
+    if (a.mode === 'video' && a.bookedVia !== 'phone' && est.price > 0) {
+      const latest = new Date(a.start).getTime() - 2 * 3600_000;
+      const due = Math.max(Date.now() + 3600_000, Math.min(Date.now() + db.settings.paymentWindowHours * 3600_000, latest));
+      a.status = 'awaitingPayment';
+      a.payment = { amount: est.price, dueBy: new Date(due).toISOString() };
+      const dueW = fmtWhen(a.payment.dueBy);
+      notify(db, a.patientId, 'payment', { fa: 'مشاوره آنلاین تأیید شد — پرداخت کنید', en: 'Online consultation confirmed — please pay' },
+        { fa: `${d.fa} ${s.fa} را تأیید کرد. برای قطعی شدن نوبت، ${m.fa} تومان را تا ${dueW.fa} پرداخت کنید.`, en: `${d.en} confirmed your ${s.en}. Pay ${m.en} Toman by ${dueW.en} to secure it.` }, '/appointments', a.id, true);
+      notify(db, STAFF, 'bookingUpdate', { fa: 'مشاوره آنلاین تأیید شد — در انتظار پرداخت بیمار', en: 'Online consultation confirmed — awaiting payment' },
+        { fa: `${p.fa} — ${s.fa} — ${d.fa}`, en: `${p.en} — ${s.en} — ${d.en}` }, '/admin/calendar', a.id);
+      return;
+    }
+    a.status = 'confirmed';
     notify(db, a.patientId, 'bookingUpdate', { fa: 'نوبت شما تأیید شد', en: 'Your appointment is confirmed' },
-      { fa: `${s.fa} — هزینه تخمینی ${m.fa} تومان، حدود ${est.duration.toLocaleString('fa-IR')} دقیقه`, en: `${s.en} — estimated ${m.en} Toman, about ${est.duration} min` }, '/appointments', a.id);
-    db.notifications.forEach((n) => { if (n.refId === id && n.to === STAFF) n.read = true; });
-    log(db, byUserId, { fa: `نوبت ${userName(db, a.patientId).fa} را با برآورد ${m.fa} تومان تأیید کرد`, en: `Confirmed ${userName(db, a.patientId).en}’s appointment, estimate ${m.en} Toman` });
+      { fa: `${s.fa} — ${fmtWhen(a.start).fa} — هزینه تخمینی ${m.fa} تومان، حدود ${est.duration.toLocaleString('fa-IR')} دقیقه`, en: `${s.en} — ${fmtWhen(a.start).en} — estimated ${m.en} Toman, about ${est.duration} min` }, '/appointments', a.id, a.mode === 'video');
+    if (a.mode === 'video') notify(db, STAFF, 'bookingUpdate', { fa: 'مشاوره آنلاین قطعی شد (ثبت تلفنی)', en: 'Online consultation booked (by phone)' },
+      { fa: `${p.fa} — ${s.fa} — ${d.fa}`, en: `${p.en} — ${s.en} — ${d.en}` }, '/admin/calendar', a.id);
+  });
+}
+
+/**
+ * The patient pays the online consultation fee. In the demo this stands in for the payment gateway's
+ * confirmed callback; no card details are ever entered in the portal.
+ */
+export function payConsultation(id: string, byUserId: string) {
+  update((db) => {
+    const a = db.appointments.find((x) => x.id === id);
+    if (!a || a.status !== 'awaitingPayment' || !a.payment) return;
+    const ref = String(Math.floor(1e9 + Math.random() * 9e9));
+    const txId = uid('tx');
+    const s = svcName(db, a.service), d = userName(db, a.dentistId), p = userName(db, a.patientId), m = money(a.payment.amount), w = fmtWhen(a.start);
+    db.transactions.unshift({ id: txId, patientId: a.patientId, date: nowIso(), description: { fa: `هزینه مشاوره آنلاین — ${s.fa}`, en: `Online consultation fee — ${s.en}` }, amount: a.payment.amount, method: 'online', status: 'paid', appointmentId: a.id });
+    a.payment = { ...a.payment, paidAt: nowIso(), ref, txId };
+    a.status = 'confirmed';
+    notify(db, a.patientId, 'bookingUpdate', { fa: 'نوبت مشاوره آنلاین شما قطعی شد', en: 'Your online consultation is booked' },
+      { fa: `${s.fa} با ${d.fa} — ${w.fa}. از ۱۰ دقیقه قبل می‌توانید وارد تماس شوید. کد پیگیری: ${ref}`, en: `${s.en} with ${d.en} — ${w.en}. You can join from 10 minutes before. Payment ref: ${ref}` }, '/appointments', a.id, true);
+    notify(db, a.dentistId, 'bookingUpdate', { fa: 'مشاوره آنلاین قطعی شد', en: 'Online consultation booked' },
+      { fa: `${p.fa} هزینه را پرداخت کرد — ${s.fa} — ${w.fa}`, en: `${p.en} paid — ${s.en} — ${w.en}` }, '/admin/calendar', a.id, true);
+    notify(db, STAFF, 'payment', { fa: 'پرداخت مشاوره آنلاین', en: 'Online consultation paid' },
+      { fa: `${p.fa} — ${m.fa} تومان — ${d.fa}`, en: `${p.en} — ${m.en} Toman — ${d.en}` }, '/admin/billing', a.id);
+    log(db, byUserId, { fa: `هزینه مشاوره آنلاین (${m.fa} تومان) را پرداخت کرد`, en: `Paid the online consultation fee (${m.en} Toman)` });
+  });
+}
+
+/**
+ * Timers for online consultations (a server job in production; the demo runs it every minute):
+ * the admin is texted when a dentist has not answered in time, and unpaid bookings expire.
+ */
+export function checkConsultTimers() {
+  const db = getDB();
+  const limit = db.settings.consultEscalationHours * 3600_000;
+  const late = db.appointments.filter((a) => a.mode === 'video' && a.status === 'requested' && !a.escalatedAt && Date.now() - new Date(a.createdAt).getTime() > limit);
+  const unpaid = db.appointments.filter((a) => a.status === 'awaitingPayment' && a.payment && new Date(a.payment.dueBy).getTime() < Date.now());
+  if (!late.length && !unpaid.length) return;
+  update((d) => {
+    for (const a0 of late) {
+      const a = d.appointments.find((x) => x.id === a0.id)!;
+      a.escalatedAt = nowIso();
+      const p = userName(d, a.patientId), dn = userName(d, a.dentistId), h = d.settings.consultEscalationHours;
+      for (const id of admins(d)) notify(d, id, 'booking', { fa: 'درخواست مشاوره آنلاین بی‌پاسخ', en: 'Online consultation request unanswered' },
+        { fa: `${dn.fa} بیش از ${h.toLocaleString('fa-IR')} ساعت به درخواست ${p.fa} پاسخ نداده است.`, en: `${dn.en} has not answered ${p.en}’s request for ${h}+ hours.` }, '/admin/requests', a.id, true);
+      notify(d, a.dentistId, 'booking', { fa: 'یادآوری: درخواست مشاوره آنلاین منتظر شماست', en: 'Reminder: an online consultation request is waiting' },
+        { fa: `${p.fa} — ${svcName(d, a.service).fa}`, en: `${p.en} — ${svcName(d, a.service).en}` }, '/admin/requests', a.id, true);
+    }
+    for (const a0 of unpaid) {
+      const a = d.appointments.find((x) => x.id === a0.id)!;
+      a.status = 'expired';
+      const s = svcName(d, a.service), p = userName(d, a.patientId);
+      notify(d, a.patientId, 'bookingUpdate', { fa: 'مهلت پرداخت تمام شد', en: 'Payment window closed' },
+        { fa: `نوبت ${s.fa} پرداخت نشد و آزاد شد. می‌توانید دوباره رزرو کنید.`, en: `Your ${s.en} was not paid and the time was released. You can book again.` }, '/book', a.id, true);
+      notify(d, a.dentistId, 'bookingUpdate', { fa: 'مشاوره آنلاین پرداخت نشد', en: 'Online consultation not paid' },
+        { fa: `${p.fa} — ${s.fa} — زمان آزاد شد`, en: `${p.en} — ${s.en} — time released` }, '/admin/calendar', a.id);
+    }
+  });
+}
+
+/** A dentist opens or changes their online consultation hours; the front desk and admin are told. */
+export function setVideoHours(dentistId: string, hours: VideoHours[], byUserId: string) {
+  update((db) => {
+    const d = db.dentists.find((x) => x.id === dentistId);
+    if (!d) return;
+    d.videoHours = hours;
+    const n = userName(db, dentistId);
+    notify(db, STAFF, 'system', { fa: 'ساعات مشاوره آنلاین تغییر کرد', en: 'Online consultation hours changed' },
+      { fa: hours.length ? `${n.fa} ساعات مشاوره آنلاین خود را به‌روز کرد.` : `${n.fa} مشاوره آنلاین را بست.`, en: hours.length ? `${n.en} updated their online consultation hours.` : `${n.en} closed online consultations.` }, '/admin/calendar');
+    if (byUserId !== dentistId) notify(db, dentistId, 'system', { fa: 'ساعات مشاوره آنلاین شما تغییر کرد', en: 'Your online consultation hours were changed' },
+      { fa: `توسط ${userName(db, byUserId).fa}`, en: `By ${userName(db, byUserId).en}` }, '/admin/calendar', undefined, true);
+    log(db, byUserId, { fa: `ساعات مشاوره آنلاین ${n.fa} را تنظیم کرد`, en: `Set ${n.en}’s online consultation hours` });
+  });
+}
+
+/** Whether a start time falls inside the dentist's online consultation hours. */
+export function inVideoHours(hours: VideoHours[], t: Date, duration = 30) {
+  const mins = t.getHours() * 60 + t.getMinutes();
+  return hours.some((h) => {
+    if (h.day !== t.getDay()) return false;
+    const [fh, fm] = h.from.split(':').map(Number), [th, tm] = h.to.split(':').map(Number);
+    return mins >= fh * 60 + fm && mins + duration <= th * 60 + tm;
   });
 }
 
@@ -121,13 +273,20 @@ export function bookForPatient(input: { patientId: string; dentistId: string; se
   update((db) => {
     const svc = db.settings.services.find((s) => s.id === input.service);
     const mode: ApptMode = input.mode === 'video' && svc?.video ? 'video' : 'inPerson';
+    // A video consultation booked by phone still waits for the dentist's confirmation, but needs no online payment.
     const a: Appointment = {
       id: uid('ap'), patientId: input.patientId, dentistId: input.dentistId, service: input.service, start: input.start, duration: input.estimate.duration,
-      mode, status: 'confirmed', reason: input.reason, createdAt: nowIso(), estimate: { ...input.estimate, byUserId: input.byUserId, at: nowIso() },
+      mode, status: mode === 'video' ? 'requested' : 'confirmed', reason: input.reason, createdAt: nowIso(),
+      estimate: { ...input.estimate, byUserId: input.byUserId, at: nowIso() }, bookedVia: mode === 'video' ? 'phone' : undefined,
     };
     db.appointments.push(a);
     const p = db.patients.find((x) => x.id === input.patientId);
     if (p && !p.careTeam.includes(input.dentistId)) p.careTeam.push(input.dentistId);
+    if (mode === 'video') {
+      notifyConsultRequest(db, a, false);
+      log(db, input.byUserId, { fa: `برای ${userName(db, input.patientId).fa} مشاوره آنلاین تلفنی ثبت کرد`, en: `Booked an online consultation by phone for ${userName(db, input.patientId).en}` });
+      return;
+    }
     const s = svcName(db, input.service), m = money(input.estimate.price);
     notify(db, input.patientId, 'bookingUpdate', { fa: 'نوبت جدید برای شما ثبت شد', en: 'A new appointment was booked for you' },
       { fa: `${s.fa} با ${userName(db, input.dentistId).fa} — ${m.fa} تومان`, en: `${s.en} with ${userName(db, input.dentistId).en} — ${m.en} Toman` }, '/appointments', a.id);
@@ -576,7 +735,7 @@ export function saveUser(user: User, byUserId: string, extra?: { specialty?: L10
     const i = db.users.findIndex((x) => x.id === user.id);
     if (i >= 0) db.users[i] = user; else db.users.push(user);
     if (user.role === 'dentist' && !db.dentists.some((d) => d.id === user.id)) {
-      db.dentists.push({ id: user.id, specialty: extra?.specialty ?? { fa: 'دندانپزشک عمومی', en: 'General dentist' }, bio: { fa: '', en: '' }, workDays: [6, 0, 1, 2, 3], services: ['checkup', 'filling', 'scaling'] });
+      db.dentists.push({ id: user.id, specialty: extra?.specialty ?? { fa: 'دندانپزشک عمومی', en: 'General dentist' }, bio: { fa: '', en: '' }, workDays: [6, 0, 1, 2, 3], services: ['checkup', 'filling', 'scaling'], videoHours: [] });
     }
     if (user.role === 'patient' && !db.patients.some((p) => p.id === user.id)) {
       db.patients.push({
@@ -604,18 +763,22 @@ export function markNotifications(ids: string[]) {
 }
 
 // ---------------- Slots ----------------
-export function freeSlots(db: DB, dentistId: string, day: Date): Date[] {
+/** Free start times. For video, only inside the dentist's online consultation hours. */
+export function freeSlots(db: DB, dentistId: string, day: Date, mode: ApptMode = 'inPerson'): Date[] {
   const dentist = db.dentists.find((d) => d.id === dentistId);
-  const hours = db.settings.hours.find((h) => h.day === day.getDay());
-  if (!dentist || !hours || !dentist.workDays.includes(day.getDay())) return [];
+  const hours = mode === 'video'
+    ? (() => { const v = dentist?.videoHours.find((h) => h.day === day.getDay()); return v && { open: v.from, close: v.to }; })()
+    : (dentist?.workDays.includes(day.getDay()) ? db.settings.hours.find((h) => h.day === day.getDay()) : undefined);
+  if (!dentist || !hours) return [];
   const [oh, om] = hours.open.split(':').map(Number);
   const [ch, cm] = hours.close.split(':').map(Number);
   const step = db.settings.slotMinutes;
-  const taken = db.appointments.filter((a) => a.dentistId === dentistId && ['requested', 'confirmed'].includes(a.status));
+  const taken = db.appointments.filter((a) => a.dentistId === dentistId && ['requested', 'awaitingPayment', 'confirmed'].includes(a.status));
   const out: Date[] = [];
   const start = new Date(day); start.setHours(oh, om, 0, 0);
   const end = new Date(day); end.setHours(ch, cm, 0, 0);
   for (let t = new Date(start); t < end; t = new Date(t.getTime() + step * 60000)) {
+    if (mode === 'video' && t.getTime() + step * 60000 > end.getTime()) continue;
     if (t.getTime() < Date.now() + 3600_000) continue;
     const clash = taken.some((a) => {
       const s = new Date(a.start).getTime(), e = s + a.duration * 60000;

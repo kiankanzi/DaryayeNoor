@@ -5,6 +5,7 @@ import {
   Home, CalendarPlus, CalendarClock, MessagesSquare, Sparkles, Smile, ScanLine, ClipboardList, Wallet, FileSignature,
   HeartPulse, UserRound, Bell, Moon, Sun, LogOut, RotateCcw, LayoutDashboard, Inbox, CalendarDays, Users, Receipt,
   ShieldCheck, BookOpen, Settings, History, Menu, X, ChevronDown, Languages, Users2,
+  Smartphone,
 } from 'lucide-react';
 import { useSession, useT } from '../lib/session';
 import { useDB, resetDemo } from '../data/store';
@@ -258,6 +259,7 @@ function NotificationBell() {
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-ink-800 dark:text-ink-100">{L(n.title)}</span>
                   <span className="block text-xs text-ink-500 line-clamp-2">{L(n.body)}</span>
+                  {n.sms && <span className="inline-flex items-center gap-1 text-[10px] text-ink-400 mt-0.5"><Smartphone size={10} />{t('smsSent')}</span>}
                   <span className="block text-[11px] text-ink-400 mt-0.5">{relTime(n.at, lang)}</span>
                 </span>
               </button>

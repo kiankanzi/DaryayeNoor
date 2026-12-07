@@ -22,7 +22,11 @@ export interface Dentist {
   bio: L10n;
   workDays: number[]; // 0=Sun … 6=Sat (JS getDay)
   services: ServiceId[];
+  /** Hours the dentist has opened for online (video) consultations. Patients can only book video inside these. */
+  videoHours: VideoHours[];
 }
+
+export interface VideoHours { day: number; from: string; to: string } // JS getDay, "HH:MM"
 
 export interface Patient {
   id: string; // same as user id
@@ -56,7 +60,12 @@ export interface Service {
   video: boolean;
 }
 
-export type ApptStatus = 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'declined' | 'noShow';
+/**
+ * Online consultations: requested → (dentist confirms) → awaitingPayment → (patient pays) → confirmed.
+ * Booked by phone by the front desk: requested → (dentist confirms) → confirmed, no online payment.
+ * Unpaid by the deadline: awaitingPayment → expired, and the time is released.
+ */
+export type ApptStatus = 'requested' | 'awaitingPayment' | 'confirmed' | 'completed' | 'cancelled' | 'declined' | 'noShow' | 'expired';
 export type ApptMode = 'inPerson' | 'video';
 
 export interface Appointment {
@@ -77,6 +86,12 @@ export interface Appointment {
   estimate?: { price: number; duration: number; note?: string; byUserId: string; at: string };
   /** Document currently shown to both sides of a video visit. */
   sharedDocId?: string;
+  /** 'phone': the front desk booked it for the patient by phone; no online payment is taken. */
+  bookedVia?: 'portal' | 'phone';
+  /** Online consultation fee: due after the dentist confirms, before the booking is final. */
+  payment?: { amount: number; dueBy: string; paidAt?: string; ref?: string; txId?: string };
+  /** When the admin was alerted that the dentist had not answered the request. */
+  escalatedAt?: string;
 }
 
 // ---------- Teeth ----------
@@ -270,6 +285,8 @@ export interface Notification {
   read: boolean;
   link?: string;
   refId?: string;
+  /** Also sent by SMS to the recipient's mobile number (simulated in the demo). */
+  sms?: boolean;
 }
 
 export interface FormSubmission {
@@ -300,6 +317,10 @@ export interface Settings {
   slotMinutes: number;
   cancelWindowHours: number;
   chatEscalationHours: number;
+  /** Hours a dentist has to answer an online consultation request before the admin is alerted. */
+  consultEscalationHours: number;
+  /** Hours the patient has to pay after the dentist confirms (never later than 2 hours before the visit). */
+  paymentWindowHours: number;
   reminderHours: number;
   recallMonths: number;
   services: Service[];

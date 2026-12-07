@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useSession } from './lib/session';
 import { Layout } from './components/Layout';
 import { Toaster } from './components/ui';
-import { checkChatEscalations } from './data/api';
+import { checkChatEscalations, checkConsultTimers } from './data/api';
 import { PatientLogin, StaffLogin } from './pages/Login';
 import { PatientHome } from './pages/patient/Home';
 import { Book } from './pages/patient/Book';
@@ -35,8 +35,9 @@ export function App() {
 
   // Unanswered-chat escalation runs in the browser for the demo; a server job does this in production.
   useEffect(() => {
-    checkChatEscalations();
-    const id = setInterval(checkChatEscalations, 60_000);
+    const tick = () => { checkChatEscalations(); checkConsultTimers(); };
+    tick();
+    const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
   }, []);
 

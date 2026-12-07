@@ -19,7 +19,7 @@ export function SettingsPage() {
     const cur = s.hours.find((h) => h.day === day) ?? { day, open: '09:00', close: '17:00' };
     setS({ ...s, hours: patch === null ? others : [...others, { ...cur, ...patch }] });
   };
-  const num = (k: keyof Pick<Settings, 'slotMinutes' | 'cancelWindowHours' | 'chatEscalationHours' | 'reminderHours' | 'recallMonths'>, label: string) => (
+  const num = (k: keyof Pick<Settings, 'slotMinutes' | 'cancelWindowHours' | 'chatEscalationHours' | 'reminderHours' | 'recallMonths' | 'consultEscalationHours' | 'paymentWindowHours'>, label: string) => (
     <Field label={label}><Input type="number" dir="ltr" min={0} value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} /></Field>
   );
   const sample = new Date(2024, 0, 6); // a Saturday
@@ -57,6 +57,8 @@ export function SettingsPage() {
               {num('chatEscalationHours', t('chatEscH'))}
               {num('reminderHours', t('reminderH'))}
               {num('recallMonths', t('recallM'))}
+              {num('consultEscalationHours', t('consultEscH'))}
+              {num('paymentWindowHours', t('paymentWindowH'))}
             </div>
           </Card>
           <Card>

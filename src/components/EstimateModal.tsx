@@ -45,6 +45,9 @@ export function EstimateModal({ a, onClose, onDone }: { a: Appointment; onClose:
           </Select>
         </Field>
       </div>
+      {confirming && a.mode === 'video' && (
+        <p className="text-xs rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-800 dark:text-brand-200 px-3 py-2 mb-3">{a.bookedVia === 'phone' ? t('bookedByPhone') : t('payOnlineNote')}</p>
+      )}
       {svc && <p className="text-[11px] text-ink-400 mt-1">{t('defaultEstimate')}: {fmtMoney(svc.price, lang)} · {fmtNum(svc.duration, lang)} {t('minutes')}</p>}
       <div className="mt-3"><Field label={<>{t('estNote')} <span className="text-ink-400">({t('optional')})</span></>}><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field></div>
     </Modal>
