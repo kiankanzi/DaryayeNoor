@@ -2,7 +2,7 @@
 
 A demo patient portal for [Daryaye Noor Dental Clinic](https://daryayenoorclinic.com). Persian (RTL, Jalali calendar, Toman) is the main language, with an English switch. All data is sample data, stored only in the visitor's browser.
 
-The full brief is in [`docs/BRIEF.md`](docs/BRIEF.md). Clinic content used for the assistant and care pages, with its sources, is in [`docs/site-content.md`](docs/site-content.md).
+The full brief is in [`docs/BRIEF.md`](docs/BRIEF.md); the online consultation brief, with the steps to run it for real, is in [`docs/ONLINE-CONSULTATION.md`](docs/ONLINE-CONSULTATION.md). Clinic content used for the assistant and care pages, with its sources, is in [`docs/site-content.md`](docs/site-content.md).
 
 ## Try it
 
