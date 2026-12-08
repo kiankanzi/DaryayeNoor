@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Inbox, Check, X, Sparkles, ThumbsDown, MessageSquareWarning, BookPlus, Reply, AlertTriangle, Clock, Share2 } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { canConfirm, isOnline, resolveAI, respondReferral, setAppointmentStatus } from '../../data/api';
+import { canConfirm, isOnline, resolveAI, respondReferral, setAppointmentStatus, threadVisible } from '../../data/api';
 import { useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, Empty, Modal, PageHeader, Tabs, Textarea, cx, toast } from '../../components/ui';
 import { ApptRow, RequestFiles } from '../../components/appointments';
 import { EstimateModal } from '../../components/EstimateModal';
 import { fmtNum, relTime, toothLabelSafe } from './util';
 import type { AIExchange, Appointment, Referral } from '../../data/types';
+import { on } from '../../lib/features';
 
 export function Requests() {
   const { user } = useSession();
@@ -18,13 +19,13 @@ export function Requests() {
   const isDentist = user!.role === 'dentist';
   const bookings = db.appointments.filter((a) => a.status === 'requested' && (!isDentist || a.dentistId === user!.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const ai = db.ai.filter((a) => (!a.answered || a.feedback === 'down')).sort((a, b) => Number(!!a.resolvedBy) - Number(!!b.resolvedBy) || b.at.localeCompare(a.at));
-  const aiOpen = ai.filter((a) => !a.resolvedBy).length;
-  const chats = db.threads.filter((th) => th.escalatedAt && (!isDentist || th.dentistId === user!.id)).sort((a, b) => Number(a.status === 'closed') - Number(b.status === 'closed'));
+  const aiOpen = on('assistant') ? ai.filter((a) => !a.resolvedBy).length : 0;
+  const chats = db.threads.filter((th) => th.escalatedAt && threadVisible(th) && (!isDentist || th.dentistId === user!.id)).sort((a, b) => Number(a.status === 'closed') - Number(b.status === 'closed'));
   const chatsOpen = chats.filter((c) => c.status === 'open').length;
   const isAdmin = user!.role === 'admin';
   const refs = db.referrals.filter((r) => isAdmin || r.toId === user!.id || r.fromId === user!.id)
     .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || b.createdAt.localeCompare(a.createdAt));
-  const refsOpen = refs.filter((r) => r.status === 'pending' && (isAdmin || r.toId === user!.id)).length;
+  const refsOpen = !on('referrals') ? 0 : refs.filter((r) => r.status === 'pending' && (isAdmin || r.toId === user!.id)).length;
   const [tab, setTab] = useState<'bookings' | 'referrals' | 'ai' | 'chats'>(
     bookings.length ? 'bookings' : refsOpen ? 'referrals' : aiOpen ? 'ai' : chatsOpen ? 'chats' : 'bookings');
   const [replying, setReplying] = useState<AIExchange | null>(null);
@@ -36,8 +37,8 @@ export function Requests() {
       <PageHeader title={t('requestsTitle')} icon={<Inbox size={22} />} />
       <Tabs className="mb-5" value={tab} onChange={setTab} items={[
         { value: 'bookings', label: t('bookingRequests'), count: bookings.length },
-        { value: 'referrals', label: t('referrals'), count: refsOpen },
-        { value: 'ai', label: t('aiEscalations'), count: aiOpen },
+        ...(on('referrals') ? [{ value: 'referrals' as const, label: t('referrals'), count: refsOpen }] : []),
+        ...(on('assistant') ? [{ value: 'ai' as const, label: t('aiEscalations'), count: aiOpen }] : []),
         { value: 'chats', label: t('chatEscalations'), count: chatsOpen },
       ]} />
 

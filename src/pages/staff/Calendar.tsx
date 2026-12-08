@@ -11,6 +11,7 @@ import { apptTone, FollowUpButton, JoinButton, ModeIcon, RequestFiles, serviceNa
 import { addDays, fmtDate, fmtDayNum, fmtMoney, fmtNum, fmtTime, fmtWeekday, sameDay, startOfDay, toDigits } from '../../lib/format';
 import { apptStatusLabel, modeLabel } from '../../lib/i18n';
 import type { Appointment, ApptMode, ServiceId, VideoHours } from '../../data/types';
+import { BOOKABLE_SERVICES, CONSULT_MODES, on } from '../../lib/features';
 
 const H0 = 9, H1 = 20, ROW = 56; // px per hour
 
@@ -170,17 +171,21 @@ function NewApptModal({ onClose, defaultDentist }: { onClose: () => void; defaul
   const team = db.patients.find((p) => p.id === pid)?.careTeam ?? [];
   const [dentistId, setDentistId] = useState(defaultDentist ?? (user!.role === 'dentist' ? user!.id : db.dentists[0].id));
   const dentist = db.dentists.find((d) => d.id === dentistId)!;
-  const [service, setService] = useState<ServiceId>(dentist.services[0]);
+  // With in-person booking off, the front desk books the same online consultations patients can request.
+  const offered = (d: typeof dentist) => db.settings.services.filter((s) => d.services.includes(s.id) && (on('inPersonBooking') || BOOKABLE_SERVICES.includes(s.id)));
+  const modes: ApptMode[] = [...(on('inPersonBooking') ? ['inPerson' as const] : []), ...CONSULT_MODES];
+  const [service, setService] = useState<ServiceId>(offered(dentist)[0]?.id ?? dentist.services[0]);
   const svc = db.settings.services.find((s) => s.id === service)!;
   const [date, setDate] = useState(addDays(new Date(), 1).toISOString().slice(0, 10));
   const [time, setTime] = useState('10:00');
-  const [mode, setMode] = useState<ApptMode>('inPerson');
-  const [price, setPrice] = useState(svc.price);
+  const [mode, setMode] = useState<ApptMode>(modes[0]);
+  const [price, setPrice] = useState(isOnline(modes[0]) ? consultFee(db, service, modes[0]) : svc.price);
   const [duration, setDuration] = useState(svc.duration);
   const [note, setNote] = useState('');
   const pickService = (id: ServiceId) => {
     const s = db.settings.services.find((x) => x.id === id)!;
-    setService(id); setPrice(s.price); setDuration(s.duration); if (!s.video) setMode('inPerson');
+    const m = s.video || !on('inPersonBooking') ? mode : 'inPerson';
+    setService(id); setMode(m); setPrice(isOnline(m) ? consultFee(db, id, m) : s.price); setDuration(s.duration);
   };
   const pickMode = (m: ApptMode) => { setMode(m); setPrice(consultFee(db, service, m)); };
   const outside = isOnline(mode) && !inVideoHours(dentist.videoHours, new Date(`${date}T${time}`), duration);
@@ -193,19 +198,18 @@ function NewApptModal({ onClose, defaultDentist }: { onClose: () => void; defaul
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label={t('patient')}><Select value={pid} onChange={(e) => setPid(e.target.value)}>{patients.map((p) => <option key={p.id} value={p.id}>{L(p.name)}</option>)}</Select></Field>
         <Field label={t('dentist')}>
-          <Select value={dentistId} onChange={(e) => { const d = db.dentists.find((x) => x.id === e.target.value)!; setDentistId(d.id); if (!d.services.includes(service)) pickService(d.services[0]); }}>
+          <Select value={dentistId} onChange={(e) => { const d = db.dentists.find((x) => x.id === e.target.value)!; setDentistId(d.id); if (!offered(d).some((s) => s.id === service)) pickService(offered(d)[0]?.id ?? d.services[0]); }}>
             {db.dentists.map((d) => <option key={d.id} value={d.id}>{L(db.users.find((u) => u.id === d.id)?.name)}{team.includes(d.id) ? ` · ${t('careTeam')}` : ''}</option>)}
           </Select>
         </Field>
         <Field label={t('stepReason')}>
           <Select value={service} onChange={(e) => pickService(e.target.value as ServiceId)}>
-            {db.settings.services.filter((s) => dentist.services.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{L(s.name)}</option>)}
+            {offered(dentist).map((s) => <option key={s.id} value={s.id}>{L(s.name)}</option>)}
           </Select>
         </Field>
         <Field label={t('visitType')}>
           <Select value={mode} onChange={(e) => pickMode(e.target.value as ApptMode)} data-testid="new-appt-mode">
-            <option value="inPerson">{modeLabel('inPerson', lang)}</option>
-            {(['video', 'phone', 'chat'] as const).map((m) => <option key={m} value={m} disabled={!svc.video}>{modeLabel(m, lang)}{!svc.video ? ` — ${t('videoConsultOnly').split(/[;؛]/)[0]}` : ''}</option>)}
+            {modes.map((m) => <option key={m} value={m} disabled={isOnline(m) && !svc.video}>{modeLabel(m, lang)}{isOnline(m) && !svc.video ? ` — ${t('videoConsultOnly').split(/[;؛]/)[0]}` : ''}</option>)}
           </Select>
         </Field>
         <Field label={t('date')} hint={fmtDate(date, lang, 'long')}><Input type="date" dir="ltr" value={date} onChange={(e) => setDate(e.target.value)} /></Field>

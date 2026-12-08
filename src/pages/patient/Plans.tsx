@@ -8,6 +8,7 @@ import { fmtDate, fmtDateTime, fmtMoney, fmtNum, relTime, toDigits } from '../..
 import { procColor } from '../../components/teeth/DentalChart';
 import { allProcedures, procLabel, roleLabel, type TKey } from '../../lib/i18n';
 import type { FindingKind, PlanItem, Procedure, PlanRevision, TreatmentPlan, User } from '../../data/types';
+import { on } from '../../lib/features';
 
 /** The usual treatment for each kind of finding, used to start a plan from what the dentist recorded on the chart. */
 const FIX: Partial<Record<FindingKind, Procedure>> = {
@@ -292,7 +293,7 @@ function SignModal({ plan, mode, onClose }: { plan: TreatmentPlan; mode: 'accept
         </div>
       )}
       <p className="text-sm text-ink-600 dark:text-ink-300 mt-3 leading-7 bg-ink-50 dark:bg-ink-800 rounded-2xl p-4">{t('consentText')}</p>
-      {mode === 'accept' && (
+      {mode === 'accept' && on('payments') && (
         <div className="grid grid-cols-2 gap-3 mt-4 items-end">
           <label className="block"><span className="text-xs text-ink-500">{t('installmentsCount')}</span>
             <Select value={n} onChange={(e) => setN(+e.target.value)}>{[1, 2, 3, 4, 6].map((k) => <option key={k} value={k}>{fmtNum(k, lang)}</option>)}</Select>

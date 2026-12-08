@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useSession } from './lib/session';
+import { on } from './lib/features';
 import { Layout } from './components/Layout';
 import { Toaster } from './components/ui';
 import { checkChatEscalations, checkConsultTimers } from './data/api';
@@ -69,11 +70,11 @@ export function App() {
                   <Route path="/admin/patients" element={<PatientsList />} />
                   <Route path="/admin/patients/:id" element={<PatientDetail />} />
                   <Route path="/admin/inbox" element={<StaffInbox />} />
-                  <Route path="/admin/billing" element={<Billing />} />
+                  {on('payments') && <Route path="/admin/billing" element={<Billing />} />}
                   {user.role === 'admin' && (
                     <>
                       <Route path="/admin/users" element={<UsersAdmin />} />
-                      <Route path="/admin/kb" element={<KnowledgeBase />} />
+                      {on('assistant') && <Route path="/admin/kb" element={<KnowledgeBase />} />}
                       <Route path="/admin/settings" element={<SettingsPage />} />
                       <Route path="/admin/activity" element={<Activity />} />
                     </>
@@ -85,13 +86,13 @@ export function App() {
                   <Route path="/book" element={<Book />} />
                   <Route path="/appointments" element={<Appointments />} />
                   <Route path="/chat" element={<PatientChat />} />
-                  <Route path="/ai" element={<Assistant />} />
+                  {on('assistant') && <Route path="/ai" element={<Assistant />} />}
                   <Route path="/history" element={<History />} />
-                  <Route path="/records" element={<Records />} />
+                  {on('records') && <Route path="/records" element={<Records />} />}
                   <Route path="/plans" element={<Plans />} />
-                  <Route path="/payments" element={<Payments />} />
-                  <Route path="/forms" element={<Forms />} />
-                  <Route path="/care" element={<Care />} />
+                  {on('payments') && <Route path="/payments" element={<Payments />} />}
+                  {on('forms') && <Route path="/forms" element={<Forms />} />}
+                  {on('care') && <Route path="/care" element={<Care />} />}
                   <Route path="/profile" element={<Profile />} />
                 </>
               )}

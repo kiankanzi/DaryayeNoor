@@ -6,12 +6,13 @@ import { useSession, useT } from '../lib/session';
 import { Badge, Button, Card, Empty, PageHeader, cx } from '../components/ui';
 import { fmtDateTime, relTime } from '../lib/format';
 import { notifKindLabel } from '../lib/i18n';
+import { linkOn } from '../lib/features';
 
 export function Notifications() {
   const { user, subjectId } = useSession();
   const { t, L, lang } = useT();
   const staff = user!.role !== 'patient';
-  const list = useDB((db) => db.notifications.filter((n) => n.to === user!.id || (subjectId && n.to === subjectId) || (staff && n.to === 'staff')));
+  const list = useDB((db) => db.notifications.filter((n) => (n.to === user!.id || (subjectId && n.to === subjectId) || (staff && n.to === 'staff')) && linkOn(n.link)));
   const unread = list.filter((n) => !n.read);
   return (
     <div>

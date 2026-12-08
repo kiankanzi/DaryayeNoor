@@ -2,6 +2,18 @@
 
 Scope of this brief: online consultations (video call, phone call or chat) for Daryaye Noor Dental Clinic's patient portal.
 
+## What the portal offers now
+
+The first release is limited to these features:
+
+1. **Online consultation request**, with two options: **Dental consultation** and **Dental emergency**. Both are held by video. An emergency request is flagged urgent: the admin is texted, and the patient is told to go to a hospital emergency department if breathing or swallowing is hard or swelling spreads.
+2. **The video consultation**, with shared X-rays and photos the dentist draws on.
+3. **Dental chart**, including problems and differences the dentist records.
+4. **Treatment plans**, set by the dentist.
+5. **Chat with the dentist and the front desk**, only from 10 minutes before a consultation until 24 hours after it. Patients cannot start other conversations, and the front desk answers in the same chat.
+
+Everything else in this brief and in the demo is built but switched off: phone and chat consultations, booking in-person visits, the AI assistant, X-rays and documents page, care instructions, payments page and installments, forms, and referrals. The consultation fee is still paid online. Each part can be switched back on in `src/lib/features.ts`.
+
 **Unchanged:** in-person consultations and treatment bookings, and medical history. During an online consultation the dentist can update the patient's dental chart (problems and differences, see section 4), suggest a treatment plan, and draw on the patient's X-rays and photos. Marks on an X-ray are saved alongside it and never alter the original.
 
 **The rules, as decided by the clinic:**

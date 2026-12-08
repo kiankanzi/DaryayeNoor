@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { MessagesSquare, Plus, Info } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { MessagesSquare, Plus, Info, CalendarPlus } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { consultChatWindow, createThread } from '../../data/api';
+import { consultChatWindow, createThread, threadVisible } from '../../data/api';
+import { on } from '../../lib/features';
 import { usePatientId, useT } from '../../lib/session';
-import { Button, Field, Input, Modal, PageHeader, Textarea, toast } from '../../components/ui';
+import { Button, Card, Field, Input, Modal, PageHeader, Textarea, toast } from '../../components/ui';
 import { ChatView } from '../../components/ChatView';
 import { fmtNum } from '../../lib/format';
 
@@ -20,7 +21,7 @@ export function PatientChat() {
     const a = db.appointments.find((x) => x.id === apptId);
     return !!a && (db.messages.some((m) => m.threadId === id) || Date.now() >= consultChatWindow(db, a).opens);
   };
-  const threads = db.threads.filter((th) => th.patientId === pid && visible(th.id, th.appointmentId))
+  const threads = db.threads.filter((th) => th.patientId === pid && threadVisible(th) && visible(th.id, th.appointmentId))
     .sort((a, b) => lastAt(b.id).localeCompare(lastAt(a.id)));
   function lastAt(id: string) { const m = db.messages.filter((x) => x.threadId === id); return m[m.length - 1]?.at ?? ''; }
   const [open, setOpen] = useState(false);
@@ -30,9 +31,15 @@ export function PatientChat() {
 
   return (
     <div>
-      <PageHeader title={t('chatTitle')} icon={<MessagesSquare size={22} />} action={<Button icon={<Plus size={16} />} onClick={() => setOpen(true)}>{t('newConversation')}</Button>} />
-      <p className="flex gap-2 text-xs text-ink-500 mb-3"><Info size={14} className="shrink-0" />{t('dentistChatNote', { h: fmtNum(db.settings.followUpChatHours, lang) })}</p>
-      <ChatView key={key + (initial ?? '')} threads={threads} initialId={initial} />
+      <PageHeader title={t('chatTitle')} icon={<MessagesSquare size={22} />} action={on('openChat') ? <Button icon={<Plus size={16} />} onClick={() => setOpen(true)}>{t('newConversation')}</Button> : undefined} />
+      <p className="flex gap-2 text-xs text-ink-500 mb-3"><Info size={14} className="shrink-0" />{t(on('openChat') ? 'dentistChatNote' : 'consultChatNote', { h: fmtNum(db.settings.followUpChatHours, lang) })}</p>
+      {threads.length === 0 && !on('openChat') ? (
+        <Card className="p-8 text-center" data-testid="no-consult-chat">
+          <MessagesSquare size={30} className="mx-auto text-brand-400" />
+          <p className="text-sm text-ink-600 dark:text-ink-300 mt-3 max-w-md mx-auto leading-relaxed">{t('noConsultChat', { h: fmtNum(db.settings.followUpChatHours, lang) })}</p>
+          <Link to="/book"><Button className="mt-4" icon={<CalendarPlus size={16} />}>{t('bookTitle')}</Button></Link>
+        </Card>
+      ) : <ChatView key={key + (initial ?? '')} threads={threads} initialId={initial} />}
       {/* New conversations go to the front desk; chatting with a dentist happens through an online consultation. */}
       <Modal open={open} onClose={() => setOpen(false)} title={`${t('newConversation')} — ${t('channelReception')}`}
         footer={<Button disabled={!subject.trim() || !text.trim()} onClick={() => {

@@ -12,6 +12,7 @@ import { PatientBilling } from './Billing';
 import { Profile } from '../patient/Profile';
 import { CareTeamCard } from '../../components/CareTeam';
 import { ageFrom, fmtDate, fmtMoney, normalizeText, toDigits } from '../../lib/format';
+import { on } from '../../lib/features';
 
 export function PatientsList() {
   const { user } = useSession();
@@ -116,8 +117,8 @@ export function PatientDetail() {
         </div>
       </Card>
       <Tabs className="mb-5" value={tab} onChange={setTab} items={[
-        { value: 'overview', label: t('overview') }, { value: 'chart', label: t('openChart') }, { value: 'records', label: t('nav_records') },
-        { value: 'plans', label: t('nav_plans') }, ...(canBill ? [{ value: 'billing' as const, label: t('nav_billing') }] : []),
+        { value: 'overview', label: t('overview') }, { value: 'chart', label: t('openChart') }, ...(on('records') ? [{ value: 'records' as const, label: t('nav_records') }] : []),
+        { value: 'plans', label: t('nav_plans') }, ...(canBill && on('payments') ? [{ value: 'billing' as const, label: t('nav_billing') }] : []),
         ...(canEditProfile ? [{ value: 'profile' as const, label: t('editProfile') }] : []),
       ]} />
 
@@ -148,13 +149,13 @@ export function PatientDetail() {
                 <div><dt className="text-xs text-ink-500 flex items-center gap-1"><ShieldCheck size={12} />{t('insurance')}</dt><dd>{p.insurance.primary || '—'}{p.insurance.supplementary && ` · ${p.insurance.supplementary}`}</dd></div>
               </dl>
             </Card>
-            <Card>
+            {on('forms') && <Card>
               <CardHeader title={t('nav_forms')} icon={<FileSignature size={16} />} />
               <div className="px-5 pb-5 space-y-2">
                 {forms.length === 0 && <p className="text-sm text-amber-700 dark:text-amber-300">{lang === 'fa' ? 'فرم سوابق پزشکی تکمیل نشده است.' : 'Medical history form not completed.'}</p>}
                 {forms.map((f) => <div key={f.id} className="flex items-center justify-between text-sm"><span>{L(f.title)}</span><span className="text-xs text-ink-500">{fmtDate(f.at, lang)}</span></div>)}
               </div>
-            </Card>
+            </Card>}
           </div>
         </div>
       )}

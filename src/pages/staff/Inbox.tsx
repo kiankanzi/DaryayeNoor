@@ -5,6 +5,7 @@ import { useDB } from '../../data/store';
 import { useSession, useT } from '../../lib/session';
 import { PageHeader, Tabs } from '../../components/ui';
 import { ChatView } from '../../components/ChatView';
+import { threadVisible } from '../../data/api';
 
 export function StaffInbox() {
   const { user } = useSession();
@@ -14,7 +15,7 @@ export function StaffInbox() {
   const [status, setStatus] = useState<'open' | 'closed'>('open');
   const all = useDB((db) => db.threads);
   const msgs = useDB((db) => db.messages);
-  const mine = all.filter((th) => user!.role !== 'dentist' || th.dentistId === user!.id);
+  const mine = all.filter((th) => threadVisible(th) && (user!.role !== 'dentist' || th.dentistId === user!.id));
   const lastAt = (id: string) => msgs.filter((m) => m.threadId === id).reduce((s, m) => (m.at > s ? m.at : s), '');
   const threads = mine.filter((th) => th.status === status || th.id === initial).sort((a, b) => lastAt(b.id).localeCompare(lastAt(a.id)));
   return (

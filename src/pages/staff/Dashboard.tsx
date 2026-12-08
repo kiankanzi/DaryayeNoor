@@ -6,6 +6,8 @@ import { Avatar, Badge, Card, CardHeader, Empty, PageHeader, Stat, Stars, cx } f
 import { ApptRow, JoinButton, serviceName } from '../../components/appointments';
 import { addDays, fmtDate, fmtMoneyShort, fmtNum, relTime, startOfDay } from '../../lib/format';
 import { notifKindLabel } from '../../lib/i18n';
+import { on } from '../../lib/features';
+import { threadVisible } from '../../data/api';
 
 export function StaffDashboard() {
   const { user } = useSession();
@@ -17,8 +19,8 @@ export function StaffDashboard() {
   const todays = appts.filter((a) => startOfDay(new Date(a.start)).getTime() === today.getTime() && ['confirmed', 'completed', 'requested'].includes(a.status))
     .sort((a, b) => a.start.localeCompare(b.start));
   const pendingBookings = appts.filter((a) => a.status === 'requested').length;
-  const aiOpen = db.ai.filter((a) => (!a.answered || a.feedback === 'down') && !a.resolvedBy).length;
-  const chatsLate = db.threads.filter((th) => th.escalatedAt && th.status === 'open' && (!isDentist || th.dentistId === user!.id)).length;
+  const aiOpen = !on('assistant') ? 0 : db.ai.filter((a) => (!a.answered || a.feedback === 'down') && !a.resolvedBy).length;
+  const chatsLate = db.threads.filter((th) => th.escalatedAt && threadVisible(th) && th.status === 'open' && (!isDentist || th.dentistId === user!.id)).length;
   const since30 = Date.now() - 30 * 86400_000;
   const revenue = db.transactions.filter((x) => new Date(x.date).getTime() > since30).reduce((s, x) => s + x.amount, 0);
   const outstanding = db.installments.filter((i) => i.status !== 'paid').reduce((s, i) => s + i.amount, 0);
@@ -44,8 +46,8 @@ export function StaffDashboard() {
         <Stat label={t('todayAppts')} value={fmtNum(todays.length, lang)} icon={<CalendarCheck2 size={18} />} />
         <Link to="/admin/requests"><Stat label={t('pendingRequests')} value={fmtNum(pendingBookings + aiOpen + chatsLate, lang)} icon={<Inbox size={18} />} tone="amber"
           sub={`${fmtNum(pendingBookings, lang)} ${t('bookingRequests')} · ${fmtNum(aiOpen + chatsLate, lang)} ${t('unanswered')}`} /></Link>
-        {isDentist
-          ? <Stat label={t('myPatients')} value={fmtNum(db.patients.filter((p) => p.careTeam.includes(user!.id)).length, lang)} icon={<Wallet size={18} />} tone="blue" />
+        {isDentist || !on('payments')
+          ? <Stat label={isDentist ? t('myPatients') : t('nav_patients')} value={fmtNum(isDentist ? db.patients.filter((p) => p.careTeam.includes(user!.id)).length : db.patients.length, lang)} icon={<Wallet size={18} />} tone="blue" />
           : <Stat label={t('revenueMonth')} value={fmtMoneyShort(revenue, lang)} icon={<Wallet size={18} />} tone="green" sub={`${t('outstanding')}: ${fmtMoneyShort(outstanding, lang)}`} />}
         <Stat label={t('avgRating')} value={rated.length ? fmtNum(Math.round(avg * 10) / 10, lang) + ' / ' + fmtNum(5, lang) : '—'} icon={<Star size={18} />} tone="rose" sub={`${fmtNum(rated.length, lang)} ${notifKindLabel('feedback', lang)}`} />
       </div>

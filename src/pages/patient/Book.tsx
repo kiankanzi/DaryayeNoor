@@ -9,9 +9,11 @@ import { addDays, fmtDate, fmtDayNum, fmtMoney, fmtNum, fmtTime, fmtWeekday, sta
 import { modeLabel } from '../../lib/i18n';
 import { readImage } from '../../lib/image';
 import type { ApptMode, ServiceId } from '../../data/types';
+import { BOOKABLE_SERVICES, CONSULT_MODES, URGENT_SERVICES, on } from '../../lib/features';
 
 export const MODE_ICON: Record<ApptMode, typeof Video> = { inPerson: Building2, video: Video, phone: Phone, chat: MessageSquareText };
-const MODES: ApptMode[] = ['inPerson', 'video', 'phone', 'chat'];
+// In person only when in-person booking is switched on; online kinds come from the feature switches.
+const MODES: ApptMode[] = [...(on('inPersonBooking') ? ['inPerson' as const] : []), ...CONSULT_MODES];
 
 const SVC_ICON: Partial<Record<ServiceId, string>> = {
   checkup: '🩺', emergency: '⚡', implant: '🔩', ortho: '😁', cosmetic: '✨', laminate: '💎', bleaching: '🤍', rootCanal: '🦷',
@@ -30,7 +32,7 @@ export function Book() {
   const [dentistId, setDentistId] = useState<string>(wanted ?? 'any');
   const [day, setDay] = useState<Date>(() => startOfDay(new Date()));
   const [slot, setSlot] = useState<{ at: Date; dentistId: string } | null>(null);
-  const [mode, setMode] = useState<ApptMode>('inPerson');
+  const [mode, setMode] = useState<ApptMode>(MODES[0]);
   const [reason, setReason] = useState('');
   const [pain, setPain] = useState(0);
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -99,8 +101,31 @@ export function Book() {
 
       <Card className="p-5 sm:p-6 animate-fade-up" key={step}>
         {step === 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {db.settings.services.map((s) => (
+          <div className={cx('grid gap-3', on('inPersonBooking') ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-2')}>
+            {!on('inPersonBooking') && db.settings.services.filter((s) => BOOKABLE_SERVICES.includes(s.id)).map((s) => {
+              const urgent = URGENT_SERVICES.includes(s.id);
+              return (
+                <button key={s.id} data-testid={`svc-${s.id}`} onClick={() => {
+                  setService(s.id); setSlot(null); setMode(MODES[0]);
+                  setDentistId(wanted && db.dentists.find((d) => d.id === wanted)?.services.includes(s.id) ? wanted : 'any');
+                }}
+                  className={cx('p-5 rounded-3xl text-start ring-1 transition hover:-translate-y-0.5 flex gap-4',
+                    service === s.id ? (urgent ? 'ring-2 ring-rose-500 bg-rose-50 dark:bg-rose-900/20' : 'ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-900/30') : 'ring-ink-100 dark:ring-ink-800 hover:ring-brand-300')}>
+                  <span className={cx('grid place-items-center h-14 w-14 shrink-0 rounded-2xl text-3xl', urgent ? 'bg-rose-100 dark:bg-rose-900/40' : 'bg-brand-100 dark:bg-brand-900/40')}>{SVC_ICON[s.id]}</span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{L(s.name)}</span>
+                    <span className="block text-xs text-ink-500 mt-1 leading-relaxed">{t(urgent ? 'svcSub_emergency' : 'svcSub_consult')}</span>
+                    <span className="flex flex-wrap items-center gap-2 mt-2.5">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-brand-600"><Video size={12} />{modeLabel('video', lang)}</span>
+                      <span className="text-xs font-semibold text-brand-700 dark:text-brand-300">{t('feeLabel', { fee: fmtMoney(consultFee(db, s.id, 'video'), lang) })}</span>
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+            {svc && URGENT_SERVICES.includes(svc.id) && <p className="col-span-full flex gap-2 text-xs rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-800 dark:text-rose-200 p-3 leading-relaxed" data-testid="emergency-warn"><AlertTriangle size={15} className="shrink-0" />{t('emergencyWarn')}</p>}
+            {svc && !on('inPersonBooking') && <div className="col-span-full"><p className="text-xs text-ink-500 leading-relaxed">{t('videoPayNote')}</p><XrayNotice /></div>}
+            {on('inPersonBooking') && db.settings.services.map((s) => (
               <button key={s.id} onClick={() => {
                 setService(s.id); setSlot(null);
                 // Video-capable consultations ask in person or online first; everything else goes straight on.
@@ -114,7 +139,7 @@ export function Book() {
                 {s.video && <span className="inline-flex items-center gap-1 text-[11px] text-brand-600 mt-1"><Video size={11} />{t('videoAvailable')}</span>}
               </button>
             ))}
-            {svc?.video && (
+            {on('inPersonBooking') && svc?.video && MODES.length > 1 && (
               <div className="col-span-full mt-2 rounded-3xl bg-ink-50 dark:bg-ink-800/60 p-4">
                 <p className="text-sm font-medium mb-3">{t('visitTypeQ')}</p>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -194,7 +219,7 @@ export function Book() {
         {step === 3 && (
           <div className="grid lg:grid-cols-2 gap-6">
             <div className="space-y-4">
-              {!svc?.video && <p className="text-xs text-ink-500 bg-ink-50 dark:bg-ink-800 rounded-xl p-3">{t('videoConsultOnly')}</p>}
+              {!svc?.video && on('inPersonBooking') && <p className="text-xs text-ink-500 bg-ink-50 dark:bg-ink-800 rounded-xl p-3">{t('videoConsultOnly')}</p>}
               {online && <XrayNotice />}
               <Field label={<>{t('describe')} <span className="text-ink-400">({t('optional')})</span></>}>
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />

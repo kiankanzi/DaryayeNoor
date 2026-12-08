@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Bell, CalendarPlus, ClipboardList, HeartPulse, MessagesSquare, ScanLine, Smile, Sparkles, Wallet, Clock, Stethoscope } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, CalendarClock, CalendarPlus, ClipboardList, HeartPulse, MessagesSquare, ScanLine, Smile, Sparkles, Wallet, Clock, Stethoscope } from 'lucide-react';
 import { useDB } from '../../data/store';
 import { usePatientId, useSession, useT } from '../../lib/session';
 import { Avatar, Badge, Button, Card, CardHeader, Empty } from '../../components/ui';
@@ -9,6 +9,8 @@ import { ToothChart } from '../../components/teeth/ToothChart';
 import { toothStates } from '../../lib/teeth';
 import { useMemo } from 'react';
 import { modeLabel, notifKindLabel } from '../../lib/i18n';
+import { linkOn, on } from '../../lib/features';
+import { threadVisible } from '../../data/api';
 
 export function PatientHome() {
   const pid = usePatientId();
@@ -23,12 +25,13 @@ export function PatientHome() {
     .sort((a, b) => a.start.localeCompare(b.start));
   const next = upcoming[0];
   const dentist = next && db.users.find((u) => u.id === next.dentistId);
-  const unread = db.messages.filter((m) => { const th = db.threads.find((x) => x.id === m.threadId); return th?.patientId === pid && !m.readBy.includes(user!.id) && m.from !== user!.id; }).length;
+  const unread = db.messages.filter((m) => { const th = db.threads.find((x) => x.id === m.threadId); return th?.patientId === pid && threadVisible(th) && !m.readBy.includes(user!.id) && m.from !== user!.id; }).length;
   const dueList = db.installments.filter((i) => i.patientId === pid && i.status !== 'paid').sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const due = dueList.reduce((s, i) => s + i.amount, 0);
+  const toApprove = db.plans.filter((p) => p.patientId === pid && p.status === 'proposed').length;
   const plan = db.plans.find((p) => p.patientId === pid && ['inProgress', 'accepted'].includes(p.status));
   const progress = plan ? Math.round((plan.items.filter((i) => i.done).length / plan.items.length) * 100) : 0;
-  const notifs = db.notifications.filter((n) => n.to === pid).slice(0, 4);
+  const notifs = db.notifications.filter((n) => n.to === pid && linkOn(n.link)).slice(0, 4);
   const records = db.toothRecords.filter((r) => r.patientId === pid);
   const states = useMemo(() => toothStates(records, new Date(), true), [records]);
 
@@ -37,12 +40,14 @@ export function PatientHome() {
 
   const quick = [
     { to: '/book', icon: <CalendarPlus size={20} />, key: 'nav_book' as const },
+    { to: '/appointments', icon: <CalendarClock size={20} />, key: 'nav_appointments' as const },
     { to: '/chat', icon: <MessagesSquare size={20} />, key: 'nav_chat' as const },
-    { to: '/ai', icon: <Sparkles size={20} />, key: 'nav_ai' as const },
-    { to: '/records', icon: <ScanLine size={20} />, key: 'nav_records' as const },
+    ...(on('assistant') ? [{ to: '/ai', icon: <Sparkles size={20} />, key: 'nav_ai' as const }] : []),
+    { to: '/history', icon: <Smile size={20} />, key: 'nav_history' as const },
+    ...(on('records') ? [{ to: '/records', icon: <ScanLine size={20} />, key: 'nav_records' as const }] : []),
     { to: '/plans', icon: <ClipboardList size={20} />, key: 'nav_plans' as const },
-    { to: '/care', icon: <HeartPulse size={20} />, key: 'nav_care' as const },
-  ];
+    ...(on('care') ? [{ to: '/care', icon: <HeartPulse size={20} />, key: 'nav_care' as const }] : []),
+  ].slice(0, 6);
 
   return (
     <div className="space-y-6">
@@ -86,11 +91,18 @@ export function PatientHome() {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-1 gap-5">
-          <Link to="/payments"><Card className="p-5 h-full hover:ring-brand-200 transition">
-            <div className="flex items-center justify-between"><span className="text-xs text-ink-500">{t('balanceDue')}</span><Wallet size={18} className="text-brand-500" /></div>
-            <p className="text-xl font-bold mt-2 tabular-nums">{fmtMoney(due, lang)}</p>
-            {dueList[0] && <p className="text-xs text-ink-500 mt-1">{t('dueOn')}: {fmtDate(dueList[0].dueDate, lang)}</p>}
-          </Card></Link>
+          {on('payments') ? (
+            <Link to="/payments"><Card className="p-5 h-full hover:ring-brand-200 transition">
+              <div className="flex items-center justify-between"><span className="text-xs text-ink-500">{t('balanceDue')}</span><Wallet size={18} className="text-brand-500" /></div>
+              <p className="text-xl font-bold mt-2 tabular-nums">{fmtMoney(due, lang)}</p>
+              {dueList[0] && <p className="text-xs text-ink-500 mt-1">{t('dueOn')}: {fmtDate(dueList[0].dueDate, lang)}</p>}
+            </Card></Link>
+          ) : (
+            <Link to="/plans"><Card className="p-5 h-full hover:ring-brand-200 transition">
+              <div className="flex items-center justify-between"><span className="text-xs text-ink-500">{t('nav_plans')}</span><ClipboardList size={18} className="text-brand-500" /></div>
+              <p className="text-xl font-bold mt-2">{fmtNum(toApprove, lang)} <span className="text-sm font-normal text-ink-500">{t('plansToReview')}</span></p>
+            </Card></Link>
+          )}
           <Link to="/chat"><Card className="p-5 h-full hover:ring-brand-200 transition">
             <div className="flex items-center justify-between"><span className="text-xs text-ink-500">{t('nav_chat')}</span><MessagesSquare size={18} className="text-brand-500" /></div>
             <p className="text-xl font-bold mt-2">{fmtNum(unread, lang)} <span className="text-sm font-normal text-ink-500">{t('unreadMsgs')}</span></p>
@@ -119,7 +131,7 @@ export function PatientHome() {
           <Card>
             <CardHeader title={t('reminders')} icon={<Bell size={16} />} />
             <div className="px-5 pb-5 space-y-3">
-              {monthsSince >= 2 && (
+              {on('inPersonBooking') && monthsSince >= 2 && (
                 <Link to="/book" className="flex gap-3 p-3 rounded-2xl bg-amber-50 dark:bg-amber-900/20 ring-1 ring-amber-100 dark:ring-amber-900">
                   <HeartPulse size={18} className="text-amber-600 shrink-0 mt-0.5" />
                   <span className="text-sm"><b className="block text-amber-900 dark:text-amber-200">{t('recallDue')}</b><span className="text-amber-800/80 dark:text-amber-200/70 text-xs">{t('recallText', { n: fmtNum(Math.min(monthsSince, 99), lang), m: fmtNum(db.settings.recallMonths, lang) })}</span></span>

@@ -3,6 +3,7 @@
 // `${import.meta.env.VITE_API_BASE_URL}/...` and keep the same signatures.
 
 import { getDB, uid, update } from './store';
+import { URGENT_SERVICES, on } from '../lib/features';
 import type {
   Appointment, ApptMode, DB, DocItem, KBArticle, L10n, Notification, NotifKind, Patient, Procedure,
   ServiceId, Settings, Surface, ToothRecord, User, AIExchange, FormSubmission, TreatmentPlan, PlanItem, Referral, DocMark, VideoHours,
@@ -58,9 +59,14 @@ export function consultChatWindow(db: DB, a: Appointment) {
   return { opens, ends, closes: ends + db.settings.followUpChatHours * 3600_000 };
 }
 
-/** Whether messages can be sent in a thread now. Ordinary threads are always open; consultation chats only inside their window. */
+/** Whether a thread is shown at all. With open chat switched off, only consultation chats exist for patients and staff. */
+export function threadVisible(th: ChatThread) {
+  return on('openChat') || !!th.appointmentId;
+}
+
+/** Whether messages can be sent in a thread now. Consultation chats only inside their window; other threads only with open chat on. */
 export function threadWritable(db: DB, th: ChatThread) {
-  if (!th.appointmentId) return true;
+  if (!th.appointmentId) return on('openChat');
   const a = db.appointments.find((x) => x.id === th.appointmentId);
   if (!a || !['confirmed', 'completed'].includes(a.status)) return false;
   const w = consultChatWindow(db, a);
@@ -113,7 +119,7 @@ export function requestAppointment(input: {
     const p0 = db.patients.find((x) => x.id === input.patientId);
     if (p0 && !p0.careTeam.includes(input.dentistId)) p0.careTeam.push(input.dentistId);
     const p = userName(db, input.patientId), d = userName(db, input.dentistId), s = svcName(db, input.service);
-    const urgent = (input.painLevel ?? 0) >= 7;
+    const urgent = (input.painLevel ?? 0) >= 7 || URGENT_SERVICES.includes(input.service);
     if (isOnline(mode)) {
       notifyConsultRequest(db, appt, urgent);
       log(db, input.byUserId, { fa: `درخواست مشاوره آنلاین ${s.fa} ثبت کرد`, en: `Requested an online ${s.en}` });
@@ -424,9 +430,10 @@ export function sendMessage(threadId: string, from: string, text: string, attach
     const fromPatient = from === th.patientId || db.patients.find((p) => p.id === th.patientId)?.guardianOf?.includes(from);
     if (fromPatient) {
       th.escalatedAt = undefined;
-      // Messages in a consultation chat go to the consulting dentist.
-      if (th.appointmentId && th.dentistId && !db.notifications.some((n) => n.refId === threadId && n.to === th.dentistId && !n.read)) {
-        notify(db, th.dentistId, 'chat', { fa: `پیام جدید از ${userName(db, th.patientId).fa}`, en: `New message from ${userName(db, th.patientId).en}` },
+      // Messages in a consultation chat go to the consulting dentist and the front desk, who both answer there.
+      if (th.appointmentId) for (const to of [th.dentistId, STAFF]) {
+        if (!to || db.notifications.some((n) => n.refId === threadId && n.to === to && !n.read)) continue;
+        notify(db, to, 'chat', { fa: `پیام جدید از ${userName(db, th.patientId).fa}`, en: `New message from ${userName(db, th.patientId).en}` },
           { fa: text.slice(0, 80) || '📎', en: text.slice(0, 80) || '📎' }, `/admin/inbox?thread=${threadId}`, threadId);
       }
     } else {
@@ -454,7 +461,7 @@ export function checkChatEscalations() {
   const db = getDB();
   const limit = db.settings.chatEscalationHours * 3600_000;
   const due = db.threads.filter((th) => {
-    if (th.status !== 'open' || th.escalatedAt) return false;
+    if (th.status !== 'open' || th.escalatedAt || !threadWritable(db, th)) return false;
     const msgs = db.messages.filter((m) => m.threadId === th.id);
     const last = msgs[msgs.length - 1];
     return last && last.from === th.patientId && Date.now() - new Date(last.at).getTime() > limit;

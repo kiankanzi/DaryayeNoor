@@ -6,7 +6,7 @@ import { addDocument, consultChatWindow, markThreadRead, sendMessage, setThread,
 import { useSession, useT } from '../lib/session';
 import { Avatar, Badge, Select, cx, Empty, toast } from './ui';
 import { fmtDate, fmtTime, relTime } from '../lib/format';
-import { modeLabel } from '../lib/i18n';
+import { modeLabel, roleLabel } from '../lib/i18n';
 import { readImage } from '../lib/image';
 import { ModeIcon, serviceName } from './appointments';
 import type { ChatMessage, ChatThread, DB } from '../data/types';
@@ -152,7 +152,7 @@ export function ChatView({ threads, staff, header, initialId }: { threads: ChatT
                     <div className={cx('flex items-end gap-2', isMe ? 'flex-row-reverse' : '')}>
                       {!isMe && author && <Avatar name={author.name} hue={author.avatarHue} size={28} />}
                       <div className={cx('max-w-[78%] rounded-3xl px-4 py-2.5 shadow-sm', isMe ? 'bg-gradient-to-br from-brand-500 to-brand-700 text-white rounded-ee-md' : 'bg-white dark:bg-ink-800 ring-1 ring-ink-100 dark:ring-ink-700 rounded-es-md')}>
-                        {!isMe && !staff && author && <p className="text-[11px] font-semibold text-brand-600 dark:text-brand-300 mb-0.5">{L(author.name)}</p>}
+                        {!isMe && !staff && author && <p className="text-[11px] font-semibold text-brand-600 dark:text-brand-300 mb-0.5">{L(author.name)}{author.role === 'receptionist' && ` · ${roleLabel('receptionist', lang)}`}</p>}
                         {staff && isMe && author && m.from !== user?.id && <p className="text-[11px] font-semibold text-brand-100 mb-0.5">{L(author.name)}</p>}
                         {m.attachment && (m.attachment.kind === 'image' && attachmentSrc(db, m.attachment)
                           ? <img src={attachmentSrc(db, m.attachment)} alt={m.attachment.name} className="rounded-2xl max-h-52 mb-1.5" />

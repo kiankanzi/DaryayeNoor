@@ -12,6 +12,7 @@ import { Badge, Button, Card, Empty, Field, Input, Select, Tabs, Textarea, cx, t
 import { fmtDate, fmtMoney, toDigits } from '../../lib/format';
 import { allProcedures, procLabel, surfaceLabel } from '../../lib/i18n';
 import type { Procedure, Surface, ToothRecord } from '../../data/types';
+import { on } from '../../lib/features';
 
 export function DentalChart({ patientId, editable }: { patientId: string; editable?: boolean }) {
   const { t, L, lang } = useT();
@@ -285,9 +286,9 @@ function ToothPanel({ patientId, tooth, numbering, records, editable, stateNow }
 
       {!editable && (
         <div className="grid gap-2">
-          {care && <Link to={`/care#${care.id}`} className="flex items-center gap-2 text-sm p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-900/10 text-rose-800 dark:text-rose-200 hover:bg-rose-50"><HeartPulse size={16} />{L(care.title)}</Link>}
-          <Link to={`/ai?tooth=${tooth}`} className="flex items-center gap-2 text-sm p-3 rounded-2xl bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-200 hover:bg-brand-100"><Sparkles size={16} />{t('askAIAbout')}</Link>
-          {xrays.length > 0 && <Link to={`/records?tooth=${tooth}`} className="flex items-center gap-2 text-sm p-3 rounded-2xl bg-ink-50 dark:bg-ink-800 hover:bg-ink-100"><ScanLine size={16} />{t('relatedXrays')} ({toDigits(xrays.length, lang)})</Link>}
+          {on('care') && care && <Link to={`/care#${care.id}`} className="flex items-center gap-2 text-sm p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-900/10 text-rose-800 dark:text-rose-200 hover:bg-rose-50"><HeartPulse size={16} />{L(care.title)}</Link>}
+          {on('assistant') && <Link to={`/ai?tooth=${tooth}`} className="flex items-center gap-2 text-sm p-3 rounded-2xl bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-200 hover:bg-brand-100"><Sparkles size={16} />{t('askAIAbout')}</Link>}
+          {on('records') && xrays.length > 0 && <Link to={`/records?tooth=${tooth}`} className="flex items-center gap-2 text-sm p-3 rounded-2xl bg-ink-50 dark:bg-ink-800 hover:bg-ink-100"><ScanLine size={16} />{t('relatedXrays')} ({toDigits(xrays.length, lang)})</Link>}
         </div>
       )}
     </Card>

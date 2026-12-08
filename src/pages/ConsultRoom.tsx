@@ -14,7 +14,7 @@ import { DocStage, MARK_COLORS, type Tool } from '../components/AnnotatedDoc';
 import { FindingsBoard } from '../components/teeth/Findings';
 import { PlanEditor } from './patient/Plans';
 import { fmtDate, fmtTime, toDigits } from '../lib/format';
-import { docKindLabel, modeLabel } from '../lib/i18n';
+import { docKindLabel, modeLabel, roleLabel } from '../lib/i18n';
 import { readImage } from '../lib/image';
 import type { Appointment, TreatmentPlan, User } from '../data/types';
 
@@ -248,7 +248,7 @@ function ThreadPane({ appt, user, big }: { appt: Appointment; user: User; big?: 
           const author = db.users.find((u) => u.id === m.from);
           return (
             <div key={m.id} className={cx('max-w-[85%] rounded-2xl px-3 py-2 text-sm', me ? 'ms-auto bg-brand-600' : 'bg-white/10')}>
-              {!me && author && <p className="text-[10px] text-brand-200 font-semibold mb-0.5">{L(author.name)}</p>}
+              {!me && author && <p className="text-[10px] text-brand-200 font-semibold mb-0.5">{L(author.name)}{author.role === 'receptionist' && ` · ${roleLabel('receptionist', lang)}`}</p>}
               {src && m.attachment?.kind === 'image' && (
                 <div className="relative">
                   <img src={src} alt={m.attachment.name} className="rounded-xl max-h-48 mb-1" />

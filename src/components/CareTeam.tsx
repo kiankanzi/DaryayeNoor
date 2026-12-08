@@ -7,6 +7,7 @@ import { useSession, useT } from '../lib/session';
 import { Avatar, Badge, Button, Card, CardHeader, Field, Input, Modal, Select, Textarea, toast } from './ui';
 import { fmtDate, toDigits } from '../lib/format';
 import type { Referral } from '../data/types';
+import { on } from '../lib/features';
 
 /** The dentists treating a patient, plus referrals in and out. Used on the patient profile and the staff patient record. */
 export function CareTeamCard({ patientId, staff }: { patientId: string; staff?: boolean }) {
@@ -20,7 +21,7 @@ export function CareTeamCard({ patientId, staff }: { patientId: string; staff?: 
   const team = patient.careTeam.map((id) => ({ u: db.users.find((u) => u.id === id), d: db.dentists.find((d) => d.id === id) })).filter((x) => x.u && x.d);
   const refs = db.referrals.filter((r) => r.patientId === patientId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const isAdmin = user?.role === 'admin';
-  const canRefer = staff && (isAdmin || (user?.role === 'dentist' && patient.careTeam.includes(user.id)));
+  const canRefer = on('referrals') && staff && (isAdmin || (user?.role === 'dentist' && patient.careTeam.includes(user.id)));
 
   return (
     <Card>
@@ -41,7 +42,7 @@ export function CareTeamCard({ patientId, staff }: { patientId: string; staff?: 
             {!staff && <Link to={`/book?dentist=${u!.id}`} title={t('bookWith')} className="p-2 rounded-xl text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30"><CalendarPlus size={16} /></Link>}
           </div>
         ))}
-        {refs.length > 0 && (
+        {on('referrals') && refs.length > 0 && (
           <div className="pt-3 mt-2 border-t border-ink-100 dark:border-ink-800">
             <p className="text-[11px] font-semibold text-ink-400 mb-2">{t('referrals')}</p>
             <div className="space-y-2">

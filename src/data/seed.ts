@@ -5,7 +5,7 @@ import type {
 } from './types';
 import { seedKB } from './kb';
 
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 
 // All dates are relative to the moment the demo data is created, so the demo always looks current.
 function at(days: number, h = 10, m = 0): string {
@@ -59,10 +59,10 @@ export function buildSeed(): DB {
   const satToWed = [6, 0, 1, 2, 3];
   const dentists: Dentist[] = [
     { id: 'd-azadbakht', specialty: { fa: 'متخصص جراحی دهان، فک و صورت و ایمپلنت', en: 'Oral & maxillofacial surgeon, implants' }, bio: { fa: 'جراحی‌های دندان عقل، ایمپلنت، پیوند استخوان و سینوس لیفت.', en: 'Wisdom teeth, implants, bone grafts and sinus lifts.' }, workDays: [6, 1, 3], services: ['implant', 'surgery', 'checkup', 'emergency'], videoHours: [] },
-    { id: 'd-mohammadi', specialty: { fa: 'متخصص پروتزهای دندانی', en: 'Prosthodontist' }, bio: { fa: 'روکش، بریج، لمینت و پروتزهای متکی بر ایمپلنت.', en: 'Crowns, bridges, laminates and implant-supported prostheses.' }, workDays: [0, 2, 4], services: ['crown', 'prosthesis', 'laminate', 'cosmetic', 'checkup'], videoHours: [] },
+    { id: 'd-mohammadi', specialty: { fa: 'متخصص پروتزهای دندانی', en: 'Prosthodontist' }, bio: { fa: 'روکش، بریج، لمینت و پروتزهای متکی بر ایمپلنت.', en: 'Crowns, bridges, laminates and implant-supported prostheses.' }, workDays: [0, 2, 4], services: ['crown', 'prosthesis', 'laminate', 'cosmetic', 'checkup', 'emergency'], videoHours: [] },
     { id: 'd-ghobadi', specialty: { fa: 'متخصص درمان ریشه (اندودانتیست)', en: 'Endodontist (root canal)' }, bio: { fa: 'درمان ریشه با اپکس لوکیتور، فایل روتاری و لیزر.', en: 'Root canals with apex locator, rotary files and laser.' }, workDays: satToWed, services: ['rootCanal', 'emergency', 'checkup'], videoHours: [] },
-    { id: 'd-rezvan', specialty: { fa: 'متخصص جراحی لثه (پریودانتیست)', en: 'Periodontist (gum surgery)' }, bio: { fa: 'جراحی لثه، پیوند لثه و درمان‌های پریودنتال.', en: 'Gum surgery, gum grafts and periodontal care.' }, workDays: [6, 0, 2], services: ['gum', 'scaling', 'checkup'], videoHours: [] },
-    { id: 'd-rezaei', specialty: { fa: 'دندانپزشک عمومی، ارتودنسی', en: 'General dentist, orthodontics' }, bio: { fa: 'ترمیم، زیبایی و ارتودنسی ثابت.', en: 'Fillings, cosmetic work and fixed orthodontics.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'ortho', 'bleaching', 'cosmetic', 'pediatric', 'scaling'], videoHours: [] },
+    { id: 'd-rezvan', specialty: { fa: 'متخصص جراحی لثه (پریودانتیست)', en: 'Periodontist (gum surgery)' }, bio: { fa: 'جراحی لثه، پیوند لثه و درمان‌های پریودنتال.', en: 'Gum surgery, gum grafts and periodontal care.' }, workDays: [6, 0, 2], services: ['gum', 'scaling', 'checkup', 'emergency'], videoHours: [] },
+    { id: 'd-rezaei', specialty: { fa: 'دندانپزشک عمومی، ارتودنسی', en: 'General dentist, orthodontics' }, bio: { fa: 'ترمیم، زیبایی و ارتودنسی ثابت.', en: 'Fillings, cosmetic work and fixed orthodontics.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'ortho', 'bleaching', 'cosmetic', 'pediatric', 'scaling', 'emergency'], videoHours: [] },
     { id: 'd-shokravi', specialty: { fa: 'دندانپزشک عمومی', en: 'General dentist' }, bio: { fa: 'بیش از ۱۷ سال سابقه؛ فارغ‌التحصیل ۱۳۸۲ تهران.', en: '17+ years of experience; graduated in Tehran, 2003.' }, workDays: [...satToWed, 4], services: ['checkup', 'filling', 'scaling', 'pediatric', 'emergency', 'bleaching'], videoHours: [] },
   ];
 
@@ -170,7 +170,7 @@ export function buildSeed(): DB {
     A('p-sahar', 'd-mohammadi', 'laminate', at(0, 15, 0), 'confirmed', { duration: 60 }),
     A('p-kaveh', 'd-shokravi', 'emergency', at(1, 9, 0), 'requested', { reason: 'دندان‌درد شدید از دیشب', painLevel: 8, createdAt: hoursAgo(1) }),
     A('p-leila', 'd-rezvan', 'gum', at(2, 10, 0), 'confirmed', { duration: 60 }),
-    A('p-omid', 'd-rezaei', 'ortho', at(4, 17, 30), 'confirmed', { mode: 'video' }),
+    A('p-omid', 'd-rezaei', 'checkup', at(4, 17, 30), 'confirmed', { mode: 'video' }),
     A('p-parisa', 'd-ghobadi', 'rootCanal', at(6, 11, 0), 'confirmed', { duration: 60 }),
     A('p-babak', 'd-mohammadi', 'prosthesis', at(7, 13, 0), 'requested', { createdAt: hoursAgo(20) }),
     A('p-shirin', 'd-shokravi', 'filling', at(8, 18, 0), 'confirmed'),
@@ -184,25 +184,25 @@ export function buildSeed(): DB {
     A('p-shirin', 'd-shokravi', 'checkup', at(-7, 18, 0), 'completed'),
     A('p-babak', 'd-azadbakht', 'checkup', at(-3, 12, 0), 'cancelled'),
     // Online consultations at each step of the flow
-    A('p-arash', 'd-azadbakht', 'implant', at(3, 18, 30), 'awaitingPayment', {
+    A('p-arash', 'd-azadbakht', 'checkup', at(3, 18, 30), 'awaitingPayment', {
       id: 'ap-pay', mode: 'video', bookedVia: 'portal', reason: 'جای خالی دندان ۳۶ — آیا ایمپلنت ممکن است؟', createdAt: hoursAgo(6),
-      estimate: { price: 600_000, duration: 30, byUserId: 'd-azadbakht', at: hoursAgo(4) }, payment: { amount: 600_000, dueBy: new Date(Date.now() + 20 * 3600_000).toISOString() },
+      estimate: { price: 500_000, duration: 30, byUserId: 'd-azadbakht', at: hoursAgo(4) }, payment: { amount: 500_000, dueBy: new Date(Date.now() + 20 * 3600_000).toISOString() },
     }),
-    A('p-leila', 'd-azadbakht', 'implant', at(4, 18, 0), 'requested', {
+    A('p-leila', 'd-azadbakht', 'checkup', at(4, 18, 0), 'requested', {
       id: 'ap-vreq', mode: 'video', bookedVia: 'portal', reason: 'ارجاع دکتر رضوان برای ایمپلنت ۳۶', createdAt: hoursAgo(3), escalatedAt: hoursAgo(1),
     }),
-    A('p-niloufar', 'd-rezaei', 'cosmetic', at(6, 17, 0), 'requested', {
+    A('p-niloufar', 'd-rezaei', 'checkup', at(6, 17, 0), 'requested', {
       id: 'ap-vreq2', mode: 'video', bookedVia: 'portal', reason: 'سؤال درباره لمینت دندان‌های جلو', createdAt: hoursAgo(0.5),
     }),
-    // A phone consultation waiting for the dentist (cheaper than video)
-    A('p-sahar', 'd-shokravi', 'checkup', at(5, 18, 30), 'requested', {
-      id: 'ap-phone', mode: 'phone', bookedVia: 'portal', reason: 'حساسیت دندان‌ها به سرما بعد از لمینت', createdAt: hoursAgo(1),
+    // An emergency request waiting for the dentist (flagged urgent; the admin was texted)
+    A('p-sahar', 'd-shokravi', 'emergency', at(5, 18, 30), 'requested', {
+      id: 'ap-emergency', mode: 'video', bookedVia: 'portal', reason: 'درد شدید و ضربان‌دار دندان پایین سمت راست از دیشب، لثه کمی متورم است', painLevel: 8, createdAt: hoursAgo(1),
     }),
-    // A chat consultation happening now: open it as Niloufar and as Dr. Rezaei
-    A('p-niloufar', 'd-rezaei', 'ortho', minutesFromNow(-5), 'confirmed', {
-      id: 'ap-chat-now', mode: 'chat', bookedVia: 'portal', reason: 'فاصله بین دندان‌های جلوی پایین — آیا ارتودنسی لازم است؟', createdAt: hoursAgo(30),
-      estimate: { price: 300_000, duration: 30, byUserId: 'd-rezaei', at: hoursAgo(28) },
-      payment: { amount: 300_000, dueBy: hoursAgo(4), paidAt: hoursAgo(27), ref: '4471902255', txId: 'tx-chat-now' },
+    // A video consultation happening now: open it as Niloufar and as Dr. Rezaei
+    A('p-niloufar', 'd-rezaei', 'checkup', minutesFromNow(-5), 'confirmed', {
+      id: 'ap-now', mode: 'video', bookedVia: 'portal', reason: 'فاصله بین دندان‌های جلوی پایین — آیا ارتودنسی لازم است؟', createdAt: hoursAgo(30),
+      estimate: { price: 500_000, duration: 30, byUserId: 'd-rezaei', at: hoursAgo(28) },
+      payment: { amount: 500_000, dueBy: hoursAgo(4), paidAt: hoursAgo(27), ref: '4471902255', txId: 'tx-now' },
     }),
     // A video consultation that ended 3 hours ago: the follow-up chat is still open
     A('p-niloufar', 'd-ghobadi', 'checkup', hoursAgo(3.5), 'completed', {
@@ -346,8 +346,8 @@ export function buildSeed(): DB {
     { id: 'th-2', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-mohammadi', subject: 'رنگ روکش ایمپلنت', status: 'open', createdAt: hoursAgo(4) },
     { id: 'th-3', patientId: 'p-arash', channel: 'reception', subject: 'نوبت سینا', status: 'open', createdAt: hoursAgo(26), assigneeId: 'r-nouri' },
     // Online consultation chats: one live now, one in its 24-hour follow-up
-    { id: 'th-chat-now', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-rezaei', subject: 'مشاوره ارتودنسی', status: 'open', createdAt: hoursAgo(27), appointmentId: 'ap-chat-now', closesAt: new Date(Date.now() + 25 * 3600_000).toISOString() },
-    { id: 'th-followup', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-ghobadi', subject: 'معاینه و مشاوره', status: 'open', createdAt: hoursAgo(46), appointmentId: 'ap-followup', closesAt: new Date(Date.now() + 21 * 3600_000).toISOString() },
+    { id: 'th-now', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-rezaei', subject: 'مشاوره دندانپزشکی', status: 'open', createdAt: hoursAgo(27), appointmentId: 'ap-now', closesAt: new Date(Date.now() + 25 * 3600_000).toISOString() },
+    { id: 'th-followup', patientId: 'p-niloufar', channel: 'dentist', dentistId: 'd-ghobadi', subject: 'مشاوره دندانپزشکی', status: 'open', createdAt: hoursAgo(46), appointmentId: 'ap-followup', closesAt: new Date(Date.now() + 21 * 3600_000).toISOString() },
   ];
   let mid = 0;
   const M = (threadId: string, from: string, text: string, at: string, readBy: string[] = []): ChatMessage => ({ id: `m-${++mid}`, threadId, from, text, at, readBy: [from, ...readBy] });
@@ -358,7 +358,7 @@ export function buildSeed(): DB {
     M('th-2', 'p-niloufar', 'سلام دکتر، برای روکش ایمپلنت می‌شود رنگ را کمی روشن‌تر از دندان‌های کناری انتخاب کنیم؟ قصد دارم بلیچینگ هم انجام دهم.', hoursAgo(3.2)),
     M('th-3', 'p-arash', 'سلام، می‌خواستم نوبت پسرم سینا را یک ساعت دیرتر کنم. امکانش هست؟', hoursAgo(26), ['r-nouri']),
     M('th-3', 'r-nouri', 'سلام آقای کاظمی، بله؛ نوبت ساعت ۱۶:۳۰ برایشان ثبت شد.', hoursAgo(25), ['p-arash']),
-    M('th-chat-now', 'p-niloufar', 'سلام خانم دکتر، وقت بخیر. بین دو دندان جلوی پایین فاصله افتاده و کمی جلو آمده‌اند. آیا ارتودنسی لازم است؟', new Date(Date.now() - 2 * 60_000).toISOString()),
+    M('th-now', 'p-niloufar', 'سلام خانم دکتر، وقت بخیر. بین دو دندان جلوی پایین فاصله افتاده و کمی جلو آمده‌اند. آیا ارتودنسی لازم است؟', new Date(Date.now() - 2 * 60_000).toISOString()),
     M('th-followup', 'd-ghobadi', 'سلام خانم صادقی. همان‌طور که در تماس دیدید، پوسیدگی ۲۶ عمیق است. طرح درمان را برایتان فرستادم.', hoursAgo(3), ['p-niloufar']),
     M('th-followup', 'p-niloufar', 'ممنون دکتر. تا روز نوبت اگر درد داشتم می‌توانم مسکن بخورم؟', hoursAgo(1.5), ['d-ghobadi']),
     M('th-followup', 'd-ghobadi', 'بله، ایبوپروفن ۴۰۰ حداکثر هر ۸ ساعت. اگر درد شبانه یا تورم داشتید همین‌جا پیام بدهید.', hoursAgo(1.2)),
@@ -429,7 +429,7 @@ export function buildSeed(): DB {
     sms('n-vc-1', 'd-azadbakht', 'booking', ['درخواست مشاوره آنلاین — منتظر تأیید شما', 'Online consultation request — needs your confirmation'], ['لیلا امینی — مشاوره ایمپلنت (تماس ویدیویی)', 'Leila Amini — Implant consultation (video call)'], 3, '/admin/requests', 'ap-vreq'),
     { ...sms('n-vc-2', 'staff', 'booking', ['درخواست مشاوره آنلاین ثبت شد', 'Online consultation requested'], ['لیلا امینی — مشاوره ایمپلنت — در انتظار تأیید دکتر مجتبی آزادبخت', 'Leila Amini — Implant consultation — awaiting Dr. Mojtaba Azadbakht'], 3, '/admin/requests', 'ap-vreq'), sms: false },
     sms('n-vc-3', 'a-tavakoli', 'booking', ['درخواست مشاوره آنلاین بی‌پاسخ', 'Online consultation request unanswered'], ['دکتر مجتبی آزادبخت بیش از ۲ ساعت به درخواست لیلا امینی پاسخ نداده است.', 'Dr. Mojtaba Azadbakht has not answered Leila Amini’s request for 2+ hours.'], 1, '/admin/requests', 'ap-vreq'),
-    sms('n-vc-4', 'p-arash', 'payment', ['مشاوره آنلاین تأیید شد — پرداخت کنید', 'Online consultation confirmed — please pay'], ['دکتر آزادبخت مشاوره ایمپلنت را تأیید کرد. برای قطعی شدن نوبت، ۶۰۰٬۰۰۰ تومان را تا ۲۰ ساعت دیگر پرداخت کنید.', 'Dr. Azadbakht confirmed your implant consultation. Pay 600,000 Toman within 20 hours to secure it.'], 4, '/appointments', 'ap-pay'),
+    sms('n-vc-4', 'p-arash', 'payment', ['مشاوره آنلاین تأیید شد — پرداخت کنید', 'Online consultation confirmed — please pay'], ['دکتر آزادبخت مشاوره آنلاین شما را تأیید کرد. برای قطعی شدن نوبت، ۵۰۰٬۰۰۰ تومان را تا ۲۰ ساعت دیگر پرداخت کنید.', 'Dr. Azadbakht confirmed your online consultation. Pay 500,000 Toman within 20 hours to secure it.'], 4, '/appointments', 'ap-pay'),
     sms('n-vc-5', 'd-rezaei', 'booking', ['درخواست مشاوره آنلاین — منتظر تأیید شما', 'Online consultation request — needs your confirmation'], ['نیلوفر صادقی — زیبایی و طراحی لبخند (تماس ویدیویی)', 'Niloufar Sadeghi — Cosmetic & smile design (video call)'], 0.5, '/admin/requests', 'ap-vreq2'),
     { id: 'n-rf-2', to: 'd-mohammadi', kind: 'referral', title: { fa: 'ارجاع جدید', en: 'New referral' }, body: { fa: 'دکتر قبادی، پریسا یزدانی را برای روکش ۲۷ به شما ارجاع داد.', en: 'Dr. Ghobadi referred Parisa Yazdani to you for a crown on 27.' }, at: hoursAgo(26), read: false, link: '/admin/requests', refId: 'rf-2' },
   );
@@ -450,11 +450,11 @@ export function buildSeed(): DB {
     'd-shokravi': [1, 3].map((day) => ({ day, from: '18:00', to: '20:00' })),
   };
   dentists.forEach((d) => { d.videoHours = videoHours[d.id] ?? []; });
-  appointments.find((a) => a.id === 'ap-chat-now')!.threadId = 'th-chat-now';
+  appointments.find((a) => a.id === 'ap-now')!.threadId = 'th-now';
   appointments.find((a) => a.id === 'ap-followup')!.threadId = 'th-followup';
   transactions.unshift(
-    { id: 'tx-chat-now', patientId: 'p-niloufar', date: hoursAgo(27), description: { fa: 'هزینه مشاوره آنلاین — مشاوره ارتودنسی', en: 'Online consultation fee — Orthodontic consultation' }, amount: 300_000, method: 'online', status: 'paid', appointmentId: 'ap-chat-now' },
-    { id: 'tx-followup', patientId: 'p-niloufar', date: hoursAgo(46), description: { fa: 'هزینه مشاوره آنلاین — معاینه و مشاوره', en: 'Online consultation fee — Check-up & consultation' }, amount: 500_000, method: 'online', status: 'paid', appointmentId: 'ap-followup' },
+    { id: 'tx-now', patientId: 'p-niloufar', date: hoursAgo(27), description: { fa: 'هزینه مشاوره آنلاین — مشاوره دندانپزشکی', en: 'Online consultation fee — Dental consultation' }, amount: 500_000, method: 'online', status: 'paid', appointmentId: 'ap-now' },
+    { id: 'tx-followup', patientId: 'p-niloufar', date: hoursAgo(46), description: { fa: 'هزینه مشاوره آنلاین — مشاوره دندانپزشکی', en: 'Online consultation fee — Dental consultation' }, amount: 500_000, method: 'online', status: 'paid', appointmentId: 'ap-followup' },
   );
 
   // What dentists found on the charts: problems with their severity, and differences from the chart
@@ -473,7 +473,7 @@ export function buildSeed(): DB {
     F('p-kaveh', 47, 'gumDisease', 'd-shokravi', hoursAgo(9), { severity: 'moderate' }),
   ];
   notifications.unshift(
-    sms('n-ph-1', 'd-shokravi', 'booking', ['درخواست مشاوره آنلاین — منتظر تأیید شما', 'Online consultation request — needs your confirmation'], ['سحر موسوی — معاینه و مشاوره (تماس تلفنی)', 'Sahar Mousavi — Check-up & consultation (phone call)'], 1, '/admin/requests', 'ap-phone'),
+    sms('n-ph-1', 'd-shokravi', 'booking', ['درخواست مشاوره اورژانس — منتظر تأیید شما', 'Emergency consultation request — needs your confirmation'], ['سحر موسوی — اورژانس دندانپزشکی، درد ۸ از ۱۰', 'Sahar Mousavi — Dental emergency, pain 8/10'], 1, '/admin/requests', 'ap-emergency'),
     { id: 'n-fu-1', to: 'p-niloufar', kind: 'chat', title: { fa: 'گفتگوی پیگیری با پزشک باز است', en: 'Follow-up chat with your dentist is open' }, body: { fa: 'تا ۲۴ ساعت می‌توانید سؤالات خود را از دکتر گلاره قبادی بپرسید.', en: 'You can message Dr. Gelareh Ghobadi for 24 hours.' }, at: hoursAgo(3), read: false, link: '/chat?thread=th-followup', refId: 'th-followup' },
     { id: 'n-fu-2', to: 'p-niloufar', kind: 'plan', title: { fa: 'طرح درمان جدید', en: 'New treatment plan' }, body: { fa: 'دکتر گلاره قبادی طرح «درمان پوسیدگی دندان ۲۶» را برای شما ارسال کرد.', en: 'Dr. Gelareh Ghobadi sent you the plan “Treat the decay on tooth 26”.' }, at: hoursAgo(3.1), read: false, link: '/plans', refId: 'plan-consult' },
   );
@@ -503,8 +503,8 @@ export function seedSettings(): Settings {
     recallMonths: 6,
     // Sample default estimates (Toman) — staff set the real estimate on each booking.
     services: [
-      { id: 'checkup', name: { fa: 'معاینه و مشاوره', en: 'Check-up & consultation' }, duration: 30, price: 500_000, video: true },
-      { id: 'emergency', name: { fa: 'درد و اورژانس', en: 'Pain / emergency' }, duration: 30, price: 900_000, video: false },
+      { id: 'checkup', name: { fa: 'مشاوره دندانپزشکی', en: 'Dental consultation' }, duration: 30, price: 500_000, video: true },
+      { id: 'emergency', name: { fa: 'اورژانس دندانپزشکی', en: 'Dental emergency' }, duration: 30, price: 700_000, video: true },
       { id: 'implant', name: { fa: 'مشاوره ایمپلنت', en: 'Implant consultation' }, duration: 30, price: 600_000, video: true },
       { id: 'ortho', name: { fa: 'مشاوره ارتودنسی', en: 'Orthodontic consultation' }, duration: 30, price: 600_000, video: true },
       { id: 'cosmetic', name: { fa: 'زیبایی و طراحی لبخند', en: 'Cosmetic & smile design' }, duration: 30, price: 600_000, video: true },

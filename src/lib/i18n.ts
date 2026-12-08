@@ -65,7 +65,7 @@ const dict = {
 
   // Nav (patient)
   nav_home: ['خانه', 'Home'],
-  nav_book: ['رزرو مشاوره', 'Book a visit'],
+  nav_book: ['درخواست مشاوره', 'Request a consultation'],
   nav_appointments: ['نوبت‌ها و یادآورها', 'Appointments'],
   nav_chat: ['گفتگو با کلینیک', 'Clinic chat'],
   nav_ai: ['دستیار هوشمند', 'AI assistant'],
@@ -111,7 +111,7 @@ const dict = {
   recallText: ['از آخرین جرمگیری شما {n} ماه گذشته است. معاینه هر {m} ماه توصیه می‌شود.', 'It has been {n} months since your last cleaning. A check-up every {m} months is recommended.'],
 
   // Booking
-  bookTitle: ['رزرو مشاوره یک‌به‌یک', 'Book a 1:1 consultation'],
+  bookTitle: ['درخواست مشاوره آنلاین', 'Request an online consultation'],
   stepReason: ['دلیل مراجعه', 'Reason'],
   stepDentist: ['انتخاب پزشک', 'Dentist'],
   stepTime: ['تاریخ و ساعت', 'Date & time'],
@@ -530,7 +530,7 @@ const dict = {
   // Online consultation: dentist confirms, patient pays
   visitTypeQ: ['این مشاوره را چطور می‌خواهید؟', 'How would you like this consultation?'],
   noVideoHours: ['ساعت مشاوره آنلاین ندارد', 'No online hours yet'],
-  videoPayNote: ['هزینه مشاوره تلفنی و متنی کمتر از ویدیویی است. پس از تأیید پزشک، پیامک پرداخت برای شما ارسال می‌شود و نوبت پس از پرداخت هزینه مشاوره قطعی می‌شود. اگر ترجیح می‌دهید، با کلینیک تماس بگیرید تا پذیرش نوبت را تلفنی برای شما ثبت کند (بدون پرداخت آنلاین).', 'Phone and chat consultations cost less than video. Once the dentist confirms, we will text you a payment link; the booking is final when the consultation fee is paid. Prefer the phone? Call the clinic and the front desk will book it for you, with no online payment.'],
+  videoPayNote: ['پس از تأیید پزشک، پیامک پرداخت برای شما ارسال می‌شود و نوبت پس از پرداخت هزینه مشاوره قطعی می‌شود. اگر ترجیح می‌دهید، با کلینیک تماس بگیرید تا پذیرش نوبت را تلفنی برای شما ثبت کند (بدون پرداخت آنلاین).', 'Once the dentist confirms, we will text you a payment link; the booking is final when the consultation fee is paid. Prefer the phone? Call the clinic and the front desk will book it for you, with no online payment.'],
   videoSentSub: ['درخواست برای پزشک ارسال شد. پس از تأیید، پیامک پرداخت دریافت می‌کنید.', 'Your request went to the dentist. Once they confirm, you will get an SMS to pay.'],
   appt_awaitingPayment: ['در انتظار پرداخت', 'Awaiting payment'],
   appt_expired: ['مهلت پرداخت گذشت', 'Payment expired'],
@@ -651,6 +651,12 @@ const dict = {
   phoneFeePct: ['هزینه مشاوره تلفنی (درصد هزینه ویدیویی)', 'Phone consultation fee (% of video fee)'],
   chatFeePct: ['هزینه مشاوره متنی (درصد هزینه ویدیویی)', 'Chat consultation fee (% of video fee)'],
   followUpH: ['گفتگوی پیگیری پس از مشاوره (ساعت)', 'Follow-up chat after a consultation (hours)'],
+  plansToReview: ['در انتظار تصمیم شما', 'awaiting your decision'],
+  consultChatNote: ['گفتگو با پزشک و پذیرش از ۱۰ دقیقه پیش از مشاوره آنلاین شما باز می‌شود و تا {h} ساعت پس از آن باز می‌ماند.', 'Chat with your dentist and the front desk opens 10 minutes before your online consultation and stays open for {h} hours after it.'],
+  noConsultChat: ['هنوز گفتگویی ندارید. گفتگو با پزشک و پذیرش همراه با مشاوره آنلاین باز می‌شود و تا {h} ساعت پس از آن ادامه دارد.', 'No chats yet. Chat with your dentist and the front desk comes with an online consultation and stays open for {h} hours after it.'],
+  svcSub_consult: ['تماس ویدیویی با دندانپزشک: بررسی مشکل شما و رادیوگرافی‌ها، و پیشنهاد طرح درمان.', 'A video call with a dentist: they look at your concern and your X-rays, and suggest a treatment plan.'],
+  svcSub_emergency: ['درد شدید، تورم، ضربه یا شکستگی دندان. پزشک درخواست را فوری می‌بیند.', 'Severe pain, swelling, an injury or a broken tooth. The dentist sees the request as urgent.'],
+  emergencyWarn: ['اگر تنفس یا بلع برایتان سخت است، یا تورم به چشم یا گردن رسیده، منتظر مشاوره آنلاین نمانید و همین حالا به اورژانس بیمارستان بروید.', 'If breathing or swallowing is hard, or swelling reaches your eye or neck, do not wait for an online consultation: go to a hospital emergency department now.'],
   sharingNow: ['در حال نمایش', 'Showing now'],
   marksFromVisit: ['یادداشت‌های پزشک در جلسه ویدیویی', 'Your dentist’s marks from the video visit'],
   showMarks: ['نمایش علامت‌ها', 'Show marks'],

@@ -7,9 +7,10 @@ import {
   ShieldCheck, BookOpen, Settings, History, Menu, X, ChevronDown, Languages, Users2,
   Smartphone,
 } from 'lucide-react';
+import { on, linkOn, type Feature } from '../lib/features';
 import { useSession, useT } from '../lib/session';
 import { useDB, resetDemo } from '../data/store';
-import { markNotifications } from '../data/api';
+import { markNotifications, threadVisible } from '../data/api';
 import { Avatar, Badge, cx } from './ui';
 import { relTime } from '../lib/format';
 import { roleLabel, type TKey } from '../lib/i18n';
@@ -30,7 +31,7 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
-type NavItem = { to: string; key: TKey; icon: ReactNode; roles: Role[]; badge?: number; group: TKey };
+type NavItem = { to: string; key: TKey; icon: ReactNode; roles: Role[]; badge?: number; group: TKey; feature?: Feature };
 
 export function Layout({ children }: { children: ReactNode }) {
   const { user, subjectId, setSubjectId, admin, stopActing } = useSession();
@@ -45,14 +46,14 @@ export function Layout({ children }: { children: ReactNode }) {
     const isStaff = user.role !== 'patient';
     const unread = db.messages.filter((m) => {
       const th = db.threads.find((x) => x.id === m.threadId);
-      if (!th) return false;
-      const mine = isStaff ? (user.role === 'dentist' ? th.dentistId === user.id : th.channel === 'reception') : th.patientId === (subjectId ?? user.id);
+      if (!th || !threadVisible(th)) return false;
+      const mine = isStaff ? (user.role === 'dentist' ? th.dentistId === user.id : th.channel === 'reception' || !!th.appointmentId) : th.patientId === (subjectId ?? user.id);
       return mine && !m.readBy.includes(user.id) && m.from !== user.id;
     }).length;
     const requests = db.appointments.filter((a) => a.status === 'requested' && (user.role !== 'dentist' || a.dentistId === user.id)).length
-      + db.ai.filter((a) => !a.answered && !a.resolvedBy).length + db.ai.filter((a) => a.feedback === 'down' && !a.resolvedBy).length
+      + (on('assistant') ? db.ai.filter((a) => !a.answered && !a.resolvedBy).length + db.ai.filter((a) => a.feedback === 'down' && !a.resolvedBy).length : 0)
       + db.threads.filter((th) => th.escalatedAt && th.status === 'open').length
-      + db.referrals.filter((r) => r.status === 'pending' && (user.role === 'admin' || r.toId === user.id)).length;
+      + (on('referrals') ? db.referrals.filter((r) => r.status === 'pending' && (user.role === 'admin' || r.toId === user.id)).length : 0);
     return { unread, requests, staffNotif: 0 };
   });
 
@@ -63,13 +64,13 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/book', key: 'nav_book', icon: <CalendarPlus size={i} />, roles: ['patient'], group: 'nav_group_care' },
     { to: '/appointments', key: 'nav_appointments', icon: <CalendarClock size={i} />, roles: ['patient'], group: 'nav_group_care' },
     { to: '/chat', key: 'nav_chat', icon: <MessagesSquare size={i} />, roles: ['patient'], badge: counts.unread, group: 'nav_group_care' },
-    { to: '/ai', key: 'nav_ai', icon: <Sparkles size={i} />, roles: ['patient'], group: 'nav_group_care' },
+    { to: '/ai', key: 'nav_ai', icon: <Sparkles size={i} />, roles: ['patient'], group: 'nav_group_care', feature: 'assistant' },
     { to: '/history', key: 'nav_history', icon: <Smile size={i} />, roles: ['patient'], group: 'nav_group_clinic' },
-    { to: '/records', key: 'nav_records', icon: <ScanLine size={i} />, roles: ['patient'], group: 'nav_group_clinic' },
+    { to: '/records', key: 'nav_records', icon: <ScanLine size={i} />, roles: ['patient'], group: 'nav_group_clinic', feature: 'records' },
     { to: '/plans', key: 'nav_plans', icon: <ClipboardList size={i} />, roles: ['patient'], group: 'nav_group_clinic' },
-    { to: '/care', key: 'nav_care', icon: <HeartPulse size={i} />, roles: ['patient'], group: 'nav_group_clinic' },
-    { to: '/payments', key: 'nav_payments', icon: <Wallet size={i} />, roles: ['patient'], group: 'nav_group_account' },
-    { to: '/forms', key: 'nav_forms', icon: <FileSignature size={i} />, roles: ['patient'], group: 'nav_group_account' },
+    { to: '/care', key: 'nav_care', icon: <HeartPulse size={i} />, roles: ['patient'], group: 'nav_group_clinic', feature: 'care' },
+    { to: '/payments', key: 'nav_payments', icon: <Wallet size={i} />, roles: ['patient'], group: 'nav_group_account', feature: 'payments' },
+    { to: '/forms', key: 'nav_forms', icon: <FileSignature size={i} />, roles: ['patient'], group: 'nav_group_account', feature: 'forms' },
     { to: '/profile', key: 'nav_profile', icon: <UserRound size={i} />, roles: ['patient'], group: 'nav_group_account' },
     // staff
     { to: '/admin', key: 'nav_dashboard', icon: <LayoutDashboard size={i} />, roles: ['dentist', 'receptionist', 'admin'], group: 'nav_group_clinic' },
@@ -77,13 +78,13 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/admin/calendar', key: 'nav_calendar', icon: <CalendarDays size={i} />, roles: ['dentist', 'receptionist', 'admin'], group: 'nav_group_clinic' },
     { to: '/admin/patients', key: 'nav_patients', icon: <Users size={i} />, roles: ['dentist', 'receptionist', 'admin'], group: 'nav_group_clinic' },
     { to: '/admin/inbox', key: 'nav_inbox', icon: <MessagesSquare size={i} />, roles: ['dentist', 'receptionist', 'admin'], badge: counts.unread, group: 'nav_group_clinic' },
-    { to: '/admin/billing', key: 'nav_billing', icon: <Receipt size={i} />, roles: ['receptionist', 'admin'], group: 'nav_group_clinic' },
+    { to: '/admin/billing', key: 'nav_billing', icon: <Receipt size={i} />, roles: ['receptionist', 'admin'], group: 'nav_group_clinic', feature: 'payments' },
     { to: '/admin/users', key: 'nav_users', icon: <ShieldCheck size={i} />, roles: ['admin'], group: 'nav_group_manage' },
-    { to: '/admin/kb', key: 'nav_kb', icon: <BookOpen size={i} />, roles: ['admin'], group: 'nav_group_manage' },
+    { to: '/admin/kb', key: 'nav_kb', icon: <BookOpen size={i} />, roles: ['admin'], group: 'nav_group_manage', feature: 'assistant' },
     { to: '/admin/settings', key: 'nav_settings', icon: <Settings size={i} />, roles: ['admin'], group: 'nav_group_manage' },
     { to: '/admin/activity', key: 'nav_activity', icon: <History size={i} />, roles: ['admin'], group: 'nav_group_manage' },
   ];
-  const mine = items.filter((it) => it.roles.includes(user.role));
+  const mine = items.filter((it) => it.roles.includes(user.role) && (!it.feature || on(it.feature)));
   const groups = Array.from(new Set(mine.map((m) => m.group)));
 
   const nav = (
@@ -170,7 +171,7 @@ function MobileTabBar() {
     { to: '/', key: 'nav_home', icon: <Home size={20} /> },
     { to: '/appointments', key: 'nav_appointments', icon: <CalendarClock size={20} /> },
     { to: '/book', key: 'nav_book', icon: <CalendarPlus size={22} /> },
-    { to: '/ai', key: 'nav_ai', icon: <Sparkles size={20} /> },
+    { to: '/chat', key: 'nav_chat', icon: <MessagesSquare size={20} /> },
     { to: '/history', key: 'nav_history', icon: <Smile size={20} /> },
   ];
   return (
@@ -236,7 +237,7 @@ function NotificationBell() {
   const nav = useNavigate();
   const { open, setOpen, ref } = usePopover();
   const isStaff = user!.role !== 'patient';
-  const list = useDB((db) => db.notifications.filter((n) => n.to === user!.id || (isStaff && n.to === 'staff')).slice(0, 40));
+  const list = useDB((db) => db.notifications.filter((n) => (n.to === user!.id || (isStaff && n.to === 'staff')) && linkOn(n.link)).slice(0, 40));
   const unread = list.filter((n) => !n.read);
   return (
     <div className="relative" ref={ref}>
