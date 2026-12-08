@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ScanLine, FileText, Upload, Download, ZoomIn, ZoomOut, RotateCcw, Printer, Pill, FileSignature, FlaskConical, Receipt, File, PenLine } from 'lucide-react';
+import { ScanLine, FileText, Upload, Link2, Download, ZoomIn, ZoomOut, RotateCcw, Printer, Pill, FileSignature, FlaskConical, Receipt, File, PenLine } from 'lucide-react';
 import { useDB } from '../../data/store';
-import { addDocument } from '../../data/api';
+import { addDocument, addXrayLink } from '../../data/api';
+import { XrayLinkCard, XrayLinkModal } from '../../components/XrayLink';
 import { usePatientId, useT } from '../../lib/session';
 import { Badge, Button, Card, Empty, Modal, PageHeader, Tabs, Toggle, cx, toast } from '../../components/ui';
 import { XRay } from '../../components/teeth/XRay';
@@ -21,8 +22,13 @@ export function Records({ patientId: forced, staffView }: { patientId?: string; 
   const [tab, setTab] = useState<'xray' | 'docs'>('xray');
   const [open, setOpen] = useState<DocItem | null>(null);
   const docs = db.documents.filter((d) => d.patientId === pid).sort((a, b) => b.date.localeCompare(a.date));
-  const xrays = docs.filter((d) => d.kind.startsWith('xray'));
-  const others = docs.filter((d) => !d.kind.startsWith('xray'));
+  // Links to X-rays held by other practices sit with the X-rays.
+  const xrays = docs.filter((d) => d.kind.startsWith('xray') || d.kind === 'link');
+  const others = docs.filter((d) => !d.kind.startsWith('xray') && d.kind !== 'link');
+  const [linking, setLinking] = useState(false);
+  const saveLink = (v: { url: string; source?: string; takenOn?: string }) => {
+    if (addXrayLink({ patientId: pid, ...v, by: staffView ? 'staff' : 'patient' })) { toast(t('linkAdded')); setTab('xray'); }
+  };
   const formsAsDocs = db.forms.filter((f) => f.patientId === pid);
   const records = db.toothRecords.filter((r) => r.patientId === pid);
   const dentition = db.patients.find((p) => p.id === pid)?.dentition ?? 'adult';
@@ -41,11 +47,11 @@ export function Records({ patientId: forced, staffView }: { patientId?: string; 
   return (
     <div>
       {!staffView && <PageHeader title={t('recordsTitle')} icon={<ScanLine size={22} />}
-        action={<><Button icon={<Upload size={16} />} onClick={() => fileRef.current?.click()}>{t('uploadDoc')}</Button></>} />}
+        action={<span className="flex flex-wrap gap-2"><Button variant="secondary" icon={<Link2 size={16} />} onClick={() => setLinking(true)}>{t('addXrayLink')}</Button><Button icon={<Upload size={16} />} onClick={() => fileRef.current?.click()}>{t('uploadDoc')}</Button></span>} />}
       <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <Tabs value={tab} onChange={setTab} items={[{ value: 'xray', label: t('xrays'), count: xrays.length }, { value: 'docs', label: t('documents'), count: others.length + formsAsDocs.length }]} />
-        {staffView && <Button size="sm" variant="soft" icon={<Upload size={14} />} onClick={() => fileRef.current?.click()}>{t('uploadDoc')}</Button>}
+        {staffView && <span className="flex gap-2"><Button size="sm" variant="secondary" icon={<Link2 size={14} />} onClick={() => setLinking(true)}>{t('addXrayLink')}</Button><Button size="sm" variant="soft" icon={<Upload size={14} />} onClick={() => fileRef.current?.click()}>{t('uploadDoc')}</Button></span>}
         {toothFilter && <Badge tone="brand">{t('tooth')} {toDigits(toothFilter, lang)}</Badge>}
       </div>
 
@@ -53,6 +59,7 @@ export function Records({ patientId: forced, staffView }: { patientId?: string; 
         xrays.length === 0 ? <Card><Empty /></Card> : (
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {xrays.map((x) => {
+              if (x.kind === 'link') return <XrayLinkCard key={x.id} doc={x} />;
               const hl = toothFilter && x.teeth?.includes(toothFilter);
               return (
                 <button key={x.id} onClick={() => setOpen(x)} className={cx('text-start rounded-3xl overflow-hidden bg-white dark:bg-ink-900 ring-1 shadow-soft hover:-translate-y-0.5 transition', hl ? 'ring-2 ring-brand-500' : 'ring-ink-100 dark:ring-ink-800')}>
@@ -91,6 +98,7 @@ export function Records({ patientId: forced, staffView }: { patientId?: string; 
         </Card>
       )}
 
+      {linking && <XrayLinkModal onAdd={saveLink} onClose={() => setLinking(false)} />}
       {open && (open.kind.startsWith('xray')
         ? <XRayViewer doc={open} onClose={() => setOpen(null)} records={records} dentition={dentition} />
         : <DocViewer doc={open} onClose={() => setOpen(null)} />)}

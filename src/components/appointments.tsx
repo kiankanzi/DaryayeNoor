@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, Clock, CreditCard, Lock, MapPin, MessageSquareText, Phone, Video, Wallet, MessagesSquare, ScanLine, Paperclip } from 'lucide-react';
+import { CalendarPlus, Clock, CreditCard, Lock, MapPin, MessageSquareText, Phone, Video, Wallet, MessagesSquare, ScanLine, Paperclip, Link2, ExternalLink } from 'lucide-react';
 import { DocStage } from './AnnotatedDoc';
 import type { Appointment, DB } from '../data/types';
 import { useDB } from '../data/store';
@@ -9,6 +9,7 @@ import { consultChatWindow, isOnline, payConsultation } from '../data/api';
 import { apptStatusLabel, modeLabel } from '../lib/i18n';
 import { download, fmtDate, fmtMoney, fmtNum, fmtTime, toDigits } from '../lib/format';
 import { Avatar, Badge, Button, Modal, cx, toast } from './ui';
+import { OpenLink } from './XrayLink';
 
 export const apptTone = (s: Appointment['status']) =>
   ({ requested: 'amber', awaitingPayment: 'blue', expired: 'slate', confirmed: 'green', completed: 'slate', cancelled: 'rose', declined: 'rose', noShow: 'rose' } as const)[s];
@@ -162,7 +163,11 @@ export function RequestFiles({ a }: { a: Appointment }) {
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="request-files">
       <span className="text-xs text-ink-500 inline-flex items-center gap-1"><Paperclip size={12} />{t('filesAttached', { n: fmtNum(docs.length, lang) })}</span>
-      {docs.map((d) => (
+      {docs.map((d) => d.kind === 'link' ? (
+        <OpenLink key={d.id} doc={d} className="h-11 px-3 rounded-xl ring-1 ring-ink-200 dark:ring-ink-700 inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 dark:text-brand-300 hover:ring-brand-400">
+          <Link2 size={15} /><span className="max-w-[9rem] truncate">{L(d.title)}</span><ExternalLink size={12} />
+        </OpenLink>
+      ) : (
         <button key={d.id} onClick={() => setOpen(d.id)} title={L(d.title)} className="h-11 w-11 rounded-xl overflow-hidden ring-1 ring-ink-200 dark:ring-ink-700 bg-ink-900 grid place-items-center text-white hover:ring-brand-400">
           {d.dataUrl ? <img src={d.dataUrl} alt="" className="h-full w-full object-cover" /> : <ScanLine size={18} />}
         </button>

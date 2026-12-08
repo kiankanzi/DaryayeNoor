@@ -11,8 +11,9 @@ The first release is limited to these features:
 3. **Dental chart**, including problems and differences the dentist records.
 4. **Treatment plans**, set by the dentist.
 5. **Chat with the dentist and the front desk**, only from 10 minutes before a consultation until 24 hours after it. Patients cannot start other conversations, and the front desk answers in the same chat.
+6. **X-rays and documents**, the patient's files. A patient who had an X-ray taken at another practice or radiology centre can add **a link to it** instead of a file, on this page or in the Details step of a consultation request, with where it was taken (and, on the page, when). Only http and https links are accepted. The dentist opens the link from the request and from the documents panel during the consultation. A link opens the other centre's viewer, so the dentist cannot draw on it; the patient is told to also upload a photo or screenshot if they want it marked up.
 
-Everything else in this brief and in the demo is built but switched off: phone and chat consultations, booking in-person visits, the AI assistant, X-rays and documents page, care instructions, payments page and installments, forms, and referrals. The consultation fee is still paid online. Each part can be switched back on in `src/lib/features.ts`.
+Everything else in this brief and in the demo is built but switched off: phone and chat consultations, booking in-person visits, the AI assistant, care instructions, payments page and installments, forms, and referrals. The consultation fee is still paid online. Each part can be switched back on in `src/lib/features.ts`.
 
 **Unchanged:** in-person consultations and treatment bookings, and medical history. During an online consultation the dentist can update the patient's dental chart (problems and differences, see section 4), suggest a treatment plan, and draw on the patient's X-rays and photos. Marks on an X-ray are saved alongside it and never alter the original.
 
@@ -67,7 +68,7 @@ Staff accounts, with their mobile numbers, are created by the admin under **User
 4. **X-ray notice.** As soon as an online option is chosen, a notice says that **uploading an X-ray is recommended** (panoramic, periapical or bitewing) or photos of the teeth, because the dentist sees them before the consultation and draws on them during it.
 5. **Choose a dentist.** Only dentists with online hours can be picked; the patient's own care team is listed first.
 6. **Choose a day and time** inside that dentist's online hours, at least 1 hour ahead.
-7. **Details.** Add a reason or pain level, and upload X-rays and photos (marked "Recommended"). The files are saved to the patient's **X-rays and documents**, linked to this request. If no X-ray is attached, the summary reminds the patient once more; sending without one is still allowed.
+7. **Details.** Add a reason or pain level, and upload X-rays and photos (marked "Recommended"), or add a link to an X-ray taken elsewhere. The files and links are saved to the patient's **X-rays and documents**, linked to this request. If no X-ray is attached, the summary reminds the patient once more; sending without one is still allowed.
 8. **Send the request.** The patient sees "Waiting for Dr X to confirm". The time is held. The dentist's notice says how many files were attached, and the files open from the request.
 9. **The dentist confirms.** The patient gets an SMS: the price, and a link to pay by the due time.
 10. **Pay.** The patient goes to the bank's payment page from **Appointments** or **Home**. Card details are entered only on the bank's page, never in the portal. After payment the patient gets an SMS with the payment reference, and the booking is confirmed.

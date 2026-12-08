@@ -125,7 +125,7 @@ export interface ToothRecord {
 }
 
 // ---------- Documents & imaging ----------
-export type DocKind = 'xray-pano' | 'xray-pa' | 'xray-bw' | 'prescription' | 'invoice' | 'consent' | 'lab' | 'upload' | 'form';
+export type DocKind = 'xray-pano' | 'xray-pa' | 'xray-bw' | 'prescription' | 'invoice' | 'consent' | 'lab' | 'upload' | 'form' | 'link';
 
 export interface DocItem {
   id: string;
@@ -141,6 +141,10 @@ export interface DocItem {
   uploadedBy?: 'patient' | 'staff';
   /** Sent with a consultation request, or shared during one. */
   appointmentId?: string;
+  /** kind 'link': an X-ray held elsewhere, such as another practice's or a radiology centre's online viewer. Only http(s). */
+  url?: string;
+  /** kind 'link': where the X-ray was taken, as the patient wrote it. */
+  source?: string;
 }
 
 // ---------- Plans & money ----------

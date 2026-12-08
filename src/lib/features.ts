@@ -14,8 +14,8 @@ import type { OnlineMode, ServiceId } from '../data/types';
 export const FEATURES = {
   /** AI assistant (patient page) and its knowledge base and escalations (staff). */
   assistant: false,
-  /** X-rays and documents page (patient) and the Records tab (staff). Documents still open inside a consultation. */
-  records: false,
+  /** X-rays and documents page (patient) and the Records tab (staff), including X-ray links from other practices. */
+  records: true,
   /** Care instructions after treatment. */
   care: false,
   /** Payments page, invoices and installments (patient), billing (staff). The consultation fee is still paid online. */

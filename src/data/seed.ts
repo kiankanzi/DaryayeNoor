@@ -5,7 +5,7 @@ import type {
 } from './types';
 import { seedKB } from './kb';
 
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 
 // All dates are relative to the moment the demo data is created, so the demo always looks current.
 function at(days: number, h = 10, m = 0): string {
@@ -229,6 +229,8 @@ export function buildSeed(): DB {
     { id: 'doc-pano-arash', patientId: 'p-arash', kind: 'xray-pano', title: { fa: 'رادیوگرافی پانورامیک', en: 'Panoramic X-ray' }, date: at(-30), dentistId: 'd-ghobadi' },
     { id: 'doc-up-leila', patientId: 'p-leila', kind: 'xray-pa', title: { fa: 'رادیوگرافی از کلینیک دیگر (ارسالی بیمار)', en: 'X-ray from another clinic (sent by the patient)' }, date: hoursAgo(3), teeth: [36], uploadedBy: 'patient', appointmentId: 'ap-vreq' },
     { id: 'doc-up-nil', patientId: 'p-niloufar', kind: 'xray-bw', title: { fa: 'بایت‌وینگ ارسالی بیمار برای مشاوره', en: 'Bitewing sent by the patient for the consultation' }, date: hoursAgo(50), teeth: [24, 25, 26, 27, 34, 35, 36, 37], uploadedBy: 'patient', appointmentId: 'ap-followup' },
+    // A link to an X-ray taken at another practice (example.com is a reserved demo address)
+    { id: 'doc-link-leila', patientId: 'p-leila', kind: 'link', title: { fa: 'رادیوگرافی از مرکز رادیولوژی پارس', en: 'X-ray from Pars Radiology Centre' }, source: 'مرکز رادیولوژی پارس', url: 'https://example.com/viewer/pano-48213', date: at(-20), uploadedBy: 'patient', appointmentId: 'ap-vreq' },
     { id: 'doc-pa-sina', patientId: 'p-sina', kind: 'xray-bw', title: { fa: 'بایت‌وینگ', en: 'Bitewing' }, date: at(-90), teeth: [74, 75, 84, 85], dentistId: 'd-rezaei' },
   ];
 

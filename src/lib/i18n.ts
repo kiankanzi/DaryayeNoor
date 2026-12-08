@@ -652,6 +652,20 @@ const dict = {
   chatFeePct: ['هزینه مشاوره متنی (درصد هزینه ویدیویی)', 'Chat consultation fee (% of video fee)'],
   followUpH: ['گفتگوی پیگیری پس از مشاوره (ساعت)', 'Follow-up chat after a consultation (hours)'],
   plansToReview: ['در انتظار تصمیم شما', 'awaiting your decision'],
+  addXrayLink: ['افزودن لینک رادیوگرافی', 'Add an X-ray link'],
+  xrayLinkHint: ['اگر رادیوگرافی را در مطب یا مرکز رادیولوژی دیگری گرفته‌اید و لینک مشاهده آنلاین آن را دارید، اینجا وارد کنید. پزشک لینک را باز می‌کند؛ برای اینکه در حین مشاوره روی تصویر رسم کند، عکس یا اسکرین‌شات آن را هم بارگذاری کنید.', 'Took an X-ray at another practice or a radiology centre and have a link to view it online? Add it here. The dentist opens the link; to have them draw on the image during the consultation, also upload a photo or screenshot of it.'],
+  linkUrl: ['لینک', 'Link'],
+  linkSource: ['محل تهیه رادیوگرافی', 'Where it was taken'],
+  linkSourcePh: ['مثلاً مرکز رادیولوژی دکتر …', 'e.g. Dr …’s radiology centre'],
+  linkTaken: ['تاریخ تهیه', 'Date taken'],
+  linkInvalid: ['لینک باید با https:// یا http:// شروع شود.', 'The link must start with https:// or http://.'],
+  openLink: ['باز کردن لینک', 'Open link'],
+  xrayFrom: ['رادیوگرافی از {source}', 'X-ray from {source}'],
+  linkAdded: ['لینک ذخیره شد', 'Link saved'],
+  orAddLink: ['یا لینک رادیوگرافی از مطب دیگر', 'Or a link to an X-ray from another practice'],
+  addLink: ['افزودن لینک', 'Add link'],
+  xrayLink: ['لینک رادیوگرافی', 'X-ray link'],
+  linkNoDraw: ['لینک خارجی؛ برای رسم روی آن، عکس آن را بارگذاری کنید', 'External link; upload a photo of it to draw on it'],
   consultChatNote: ['گفتگو با پزشک و پذیرش از ۱۰ دقیقه پیش از مشاوره آنلاین شما باز می‌شود و تا {h} ساعت پس از آن باز می‌ماند.', 'Chat with your dentist and the front desk opens 10 minutes before your online consultation and stays open for {h} hours after it.'],
   noConsultChat: ['هنوز گفتگویی ندارید. گفتگو با پزشک و پذیرش همراه با مشاوره آنلاین باز می‌شود و تا {h} ساعت پس از آن ادامه دارد.', 'No chats yet. Chat with your dentist and the front desk comes with an online consultation and stays open for {h} hours after it.'],
   svcSub_consult: ['تماس ویدیویی با دندانپزشک: بررسی مشکل شما و رادیوگرافی‌ها، و پیشنهاد طرح درمان.', 'A video call with a dentist: they look at your concern and your X-rays, and suggest a treatment plan.'],
@@ -704,7 +718,7 @@ const surfaces: Record<Surface, [string, string]> = {
 export const surfaceLabel = (s: Surface, lang: Lang) => surfaces[s][lang === 'fa' ? 0 : 1];
 
 const docKinds: Record<DocKind, [string, string]> = {
-  'xray-pano': ['پانورامیک', 'Panoramic'], 'xray-pa': ['پری‌اپیکال', 'Periapical'], 'xray-bw': ['بایت‌وینگ', 'Bitewing'],
+  'link': ['لینک رادیوگرافی', 'X-ray link'], 'xray-pano': ['پانورامیک', 'Panoramic'], 'xray-pa': ['پری‌اپیکال', 'Periapical'], 'xray-bw': ['بایت‌وینگ', 'Bitewing'],
   prescription: ['نسخه', 'Prescription'], invoice: ['صورتحساب', 'Invoice'], consent: ['رضایت‌نامه', 'Consent'],
   lab: ['گزارش لابراتوار', 'Lab report'], upload: ['بارگذاری‌شده', 'Uploaded'], form: ['فرم', 'Form'],
 };

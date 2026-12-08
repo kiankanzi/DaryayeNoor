@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, CalendarPlus, ChevronLeft, ChevronRight, Video, Building2, Sparkles, ImagePlus, CheckCircle2, Phone, MessageSquareText, ScanLine, X, AlertTriangle } from 'lucide-react';
+import { Check, CalendarPlus, ChevronLeft, ChevronRight, Video, Building2, Sparkles, ImagePlus, CheckCircle2, Phone, MessageSquareText, ScanLine, X, AlertTriangle, Link2 } from 'lucide-react';
 import { useDB } from '../../data/store';
 import { consultFee, freeSlots, isOnline, requestAppointment, type Attachment } from '../../data/api';
 import { usePatientId, useSession, useT } from '../../lib/session';
@@ -10,6 +10,7 @@ import { modeLabel } from '../../lib/i18n';
 import { readImage } from '../../lib/image';
 import type { ApptMode, ServiceId } from '../../data/types';
 import { BOOKABLE_SERVICES, CONSULT_MODES, URGENT_SERVICES, on } from '../../lib/features';
+import { XrayLinkFields } from '../../components/XrayLink';
 
 export const MODE_ICON: Record<ApptMode, typeof Video> = { inPerson: Building2, video: Video, phone: Phone, chat: MessageSquareText };
 // In person only when in-person booking is switched on; online kinds come from the feature switches.
@@ -37,7 +38,7 @@ export function Book() {
   const [pain, setPain] = useState(0);
   const [files, setFiles] = useState<Attachment[]>([]);
   const online = isOnline(mode);
-  const hasXray = files.some((f) => f.xray);
+  const hasXray = files.some((f) => f.xray || f.url);
   const addFiles = async (list: FileList | null, xray: boolean) => {
     for (const f of Array.from(list ?? [])) {
       try { const dataUrl = await readImage(f); setFiles((x) => [...x, { name: f.name, dataUrl, mime: 'image/jpeg', xray }]); }
@@ -244,7 +245,14 @@ export function Book() {
                 <p className="text-[11px] text-ink-400 mt-1.5">{t('attachHint')}</p>
                 {files.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-3">
-                    {files.map((f, i) => (
+                    {files.map((f, i) => f.url ? (
+                      <div key={i} className="relative flex items-center gap-2 h-16 max-w-[15rem] rounded-xl ring-1 ring-ink-200 dark:ring-ink-700 px-3 text-xs" data-testid="attached-link">
+                        <Link2 size={16} className="text-brand-500 shrink-0" />
+                        <span className="min-w-0"><span className="block font-medium truncate">{f.source || t('xrayLink')}</span><span className="block text-ink-400 truncate font-en" dir="ltr">{new URL(f.url).host}</span></span>
+                        <button onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={t('removeFile')}
+                          className="absolute -top-1.5 -end-1.5 h-5 w-5 grid place-items-center rounded-full bg-rose-600 text-white"><X size={12} /></button>
+                      </div>
+                    ) : (
                       <div key={i} className="relative">
                         <img src={f.dataUrl} alt={f.name} className="h-16 w-16 rounded-xl object-cover ring-1 ring-ink-200 dark:ring-ink-700" />
                         {f.xray && <span className="absolute bottom-1 start-1 rounded bg-ink-900/80 text-white text-[9px] px-1">X-ray</span>}
@@ -255,6 +263,11 @@ export function Book() {
                   </div>
                 )}
               </Field>
+              <details className="rounded-2xl ring-1 ring-ink-100 dark:ring-ink-800 p-3" open={files.some((f) => f.url)}>
+                <summary className="text-sm font-medium cursor-pointer flex items-center gap-2"><Link2 size={15} className="text-brand-500" />{t('orAddLink')}</summary>
+                <p className="text-[11px] text-ink-500 mt-2 mb-3 leading-relaxed">{t('xrayLinkHint')}</p>
+                <XrayLinkFields compact onAdd={(v) => setFiles((x) => [...x, { name: v.source ?? 'link', url: v.url, source: v.source, xray: true }])} />
+              </details>
             </div>
           </div>
         )}

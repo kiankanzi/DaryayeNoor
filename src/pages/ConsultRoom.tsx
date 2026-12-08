@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Mic, MicOff, Video, VideoOff, PhoneOff, MessageSquare, ShieldCheck, Send, FolderOpen, Upload, X, PenLine, MoveUpRight, Circle, Type, Undo2,
-  Eraser, ScanLine, FileText, Eye, Phone, PhoneCall, Paperclip, ClipboardList, Smile, LogOut, MessagesSquare,
+  Eraser, ScanLine, FileText, Eye, Phone, PhoneCall, Paperclip, ClipboardList, Smile, LogOut, MessagesSquare, Link2, ExternalLink,
 } from 'lucide-react';
 import { useDB, uid } from '../data/store';
 import { addDocument, addMark, clearMarks, consultChatWindow, markThreadRead, openConsultThread, sendMessage, setAppointmentStatus, setSharedDoc, threadWritable, undoMark } from '../data/api';
@@ -17,6 +17,7 @@ import { fmtDate, fmtTime, toDigits } from '../lib/format';
 import { docKindLabel, modeLabel, roleLabel } from '../lib/i18n';
 import { readImage } from '../lib/image';
 import type { Appointment, TreatmentPlan, User } from '../data/types';
+import { OpenLink } from '../components/XrayLink';
 
 /**
  * One room for every online consultation. Video: camera call (simulated in the demo). Phone: the dentist calls the
@@ -311,6 +312,17 @@ function DocsPanel({ appt, user, onClose }: { appt: Appointment; user: User; onC
       </div>
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
         {docs.map((d) => {
+          // A link to another practice's X-ray opens in a new tab; it cannot be put on screen or drawn on.
+          if (d.kind === 'link') return (
+            <OpenLink key={d.id} doc={d} className="w-full flex items-center gap-3 rounded-2xl p-2.5 text-start transition hover:bg-white/10">
+              <span className="grid place-items-center h-10 w-10 shrink-0 rounded-xl bg-white/10"><Link2 size={17} /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm truncate">{L(d.title)}</span>
+                <span className="block text-[11px] text-white/50">{d.appointmentId === appt.id ? <b className="text-gold-300">{t('sentWithRequest')}</b> : docKindLabel(d.kind, lang)} · {t('linkNoDraw')}</span>
+              </span>
+              <span className="text-[11px] rounded-full px-2 py-0.5 shrink-0 bg-white/10 inline-flex items-center gap-1"><ExternalLink size={11} />{t('openLink')}</span>
+            </OpenLink>
+          );
           const on = appt.sharedDocId === d.id;
           const marks = db.marks.filter((m) => m.docId === d.id).length;
           return (

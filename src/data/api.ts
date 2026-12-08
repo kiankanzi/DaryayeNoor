@@ -93,7 +93,37 @@ export function openConsultThread(appointmentId: string) {
 }
 
 // ---------------- Appointments ----------------
-export interface Attachment { name: string; dataUrl: string; mime: string; xray?: boolean }
+/** A file sent with a request, or (with url) a link to an X-ray held by another practice. */
+export interface Attachment { name: string; dataUrl?: string; mime?: string; xray?: boolean; url?: string; source?: string }
+
+/** Only web links are accepted: never javascript:, data: or other schemes. Returns the normalised link, or null. */
+export function safeUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch { return null; }
+}
+
+function linkDoc(patientId: string, url: string, source: string | undefined, by: 'patient' | 'staff', extra: Partial<DocItem> = {}): DocItem {
+  const src = source?.trim();
+  return {
+    id: uid('doc'), patientId, kind: 'link', date: nowIso(), url, source: src || undefined, uploadedBy: by, ...extra,
+    title: src ? { fa: `رادیوگرافی از ${src}`, en: `X-ray from ${src}` } : { fa: 'لینک رادیوگرافی', en: 'X-ray link' },
+  };
+}
+
+/** A patient (or staff for them) saves a link to an X-ray taken at another practice. */
+export function addXrayLink(input: { patientId: string; url: string; source?: string; takenOn?: string; by: 'patient' | 'staff'; appointmentId?: string }): string | null {
+  const url = safeUrl(input.url);
+  if (!url) return null;
+  const doc = linkDoc(input.patientId, url, input.source, input.by, { appointmentId: input.appointmentId, ...(input.takenOn ? { date: new Date(input.takenOn).toISOString() } : {}) });
+  update((db) => {
+    db.documents.unshift(doc);
+    if (input.by === 'patient') notify(db, STAFF, 'document', { fa: 'لینک رادیوگرافی اضافه شد', en: 'X-ray link added' },
+      { fa: `${userName(db, input.patientId).fa} — ${doc.title.fa}`, en: `${userName(db, input.patientId).en} — ${doc.title.en}` }, `/admin/patients/${input.patientId}`);
+  });
+  return doc.id;
+}
 
 export function requestAppointment(input: {
   patientId: string; dentistId: string; service: ServiceId; start: string; mode: ApptMode; reason?: string; painLevel?: number; byUserId: string;
@@ -111,6 +141,9 @@ export function requestAppointment(input: {
     db.appointments.push(appt);
     // X-rays and photos sent with the request go to the patient's documents, linked to this booking.
     for (const f of input.attachments ?? []) {
+      const url = f.url && safeUrl(f.url);
+      if (url) { db.documents.unshift(linkDoc(input.patientId, url, f.source, 'patient', { appointmentId: appt.id })); continue; }
+      if (!f.dataUrl) continue;
       db.documents.unshift({
         id: uid('doc'), patientId: input.patientId, kind: 'upload', date: nowIso(), dataUrl: f.dataUrl, mime: f.mime, uploadedBy: 'patient', appointmentId: appt.id,
         title: f.xray ? { fa: `رادیوگرافی ارسالی بیمار — ${f.name}`, en: `X-ray sent by the patient — ${f.name}` } : { fa: f.name, en: f.name },
